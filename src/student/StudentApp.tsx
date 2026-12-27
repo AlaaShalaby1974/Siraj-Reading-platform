@@ -21,7 +21,7 @@ import {
   studentLibraryQueryOptions,
   textPagesQueryOptions,
 } from "@/lib/data";
-import type { SirajGenre, SirajProgress, SirajText, StudentSession } from "@/lib/domain";
+import type { SirajGenre, SirajProgress, SirajText, SirajTheme, StudentSession } from "@/lib/domain";
 import {
   chapterAt,
   isOverdue,
@@ -31,6 +31,7 @@ import {
   progressOf,
   readingStatus,
   shelves,
+  themesOf,
   studentStats,
   todayInDubai,
 } from "@/lib/siraj";
@@ -260,7 +261,10 @@ function StudentLibrary({
   const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
   const shelfList = shelves(library.texts);
   const [shelf, setShelf] = useState<SirajGenre | "all">("all");
-  const shown = shelf === "all" ? library.texts : library.texts.filter((text) => text.genre === shelf);
+  const [theme, setTheme] = useState<SirajTheme | "all">("all");
+  const onShelf = shelf === "all" ? library.texts : library.texts.filter((text) => text.genre === shelf);
+  const themeList = themesOf(onShelf);
+  const shown = theme === "all" || !themeList.includes(theme) ? onShelf : onShelf.filter((text) => text.theme === theme);
   const pill = (active: boolean) =>
     `rounded-full px-4 py-2 text-sm font-medium transition-all ${
       active
@@ -298,6 +302,27 @@ function StudentLibrary({
               </button>
             ))}
           </div>
+          {themeList.length > 1 ? (
+            <div className="-mt-3 mb-6 flex flex-wrap items-center gap-2" aria-label={all.themesLabel}>
+              <span className="text-sm font-semibold text-gray-500">{all.themesLabel}:</span>
+              {(["all", ...themeList] as const).map((item) => {
+                const active = item === theme || (item === "all" && !themeList.includes(theme as SirajTheme));
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setTheme(item)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                      active ? "bg-violet-600 text-white shadow" : "bg-violet-50 text-violet-700 hover:bg-violet-100"
+                    }`}
+                  >
+                    {item === "all" ? m.all : all.theme[item]}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((text) => (
               <BookCard
@@ -316,6 +341,18 @@ function StudentLibrary({
 
 function BookCover({ text, className = "h-56" }: { text: SirajText; className?: string }) {
   const { tint, icon: Icon } = COVER[text.genre];
+  if (text.coverPath) {
+    return (
+      <div className={`overflow-hidden bg-gray-100 ${className}`}>
+        <img
+          src={`/${text.coverPath}`}
+          alt={text.title}
+          loading="lazy"
+          className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+        />
+      </div>
+    );
+  }
   return (
     <div className={`relative flex flex-col items-center justify-center gap-3 overflow-hidden bg-gradient-to-br ${tint} p-5 text-center text-white ${className}`}>
       <span className="absolute -start-10 -top-10 size-40 rounded-full bg-white/10" aria-hidden="true" />
@@ -358,9 +395,16 @@ function BookCard({
         ) : null}
       </div>
       <div className="p-5">
-        <span className="mb-2 inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
-          {all.genre[text.genre]}
-        </span>
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          <span className="inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+            {all.genre[text.genre]}
+          </span>
+          {text.theme ? (
+            <span className="inline-block rounded-full bg-violet-100 px-3 py-1 text-xs font-medium text-violet-700">
+              {all.theme[text.theme]}
+            </span>
+          ) : null}
+        </div>
         <h3 className="mb-2 line-clamp-2 text-lg font-bold text-gray-900 transition-colors group-hover:text-orange-600">
           {text.title}
         </h3>
@@ -558,6 +602,15 @@ function Reader({
             <span className="absolute end-6 top-6 text-sm font-medium text-gray-400">{page}</span>
             {current?.heading ? (
               <h3 className={`mb-6 text-2xl font-bold ${gradientText}`}>{current.heading}</h3>
+            ) : null}
+            {current?.imagePath ? (
+              <figure className="mb-6 sm:float-end sm:mb-4 sm:ms-8 sm:w-56">
+                <img
+                  src={`/${current.imagePath}`}
+                  alt={current.imageAlt ?? ""}
+                  className="mx-auto max-h-96 rounded-2xl border-4 border-amber-200 object-cover shadow-lg"
+                />
+              </figure>
             ) : null}
             <p
               className={`text-xl leading-loose whitespace-pre-wrap text-gray-800 sm:text-2xl sm:leading-loose ${

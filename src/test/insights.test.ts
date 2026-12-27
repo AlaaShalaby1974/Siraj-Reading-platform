@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReadingEvent } from "@/lib/analytics";
 import { followUps, insights, toneOf } from "@/lib/insights";
 
-const text = { id: "t", title: "النخلة", summary: null, stage: "4-6" as const, genre: "story" as const, pageCount: 3 };
+const text = { id: "t", title: "النخلة", summary: null, stage: "4-5" as const, genre: "story" as const, theme: null, subtitle: null, coverPath: null, pageCount: 3 };
 const p = (studentId: string, done: boolean) => ({ studentId, currentPage: 3, furthestPage: 3, completedAt: done ? "x" : null, lastReadAt: "x" });
 const a = (id: string, dueOn: string | null, progress: ReturnType<typeof p>[]) => ({
   id, workspaceId: "w", classId: "c", text: { ...text, title: id }, dueOn, note: null, createdAt: "", archivedAt: null, progress,

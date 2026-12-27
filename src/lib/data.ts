@@ -177,7 +177,7 @@ export const rosterQueryOptions = (klass: ClassSummary) =>
 
 /* ---------- Library and reading ---------- */
 
-const TEXT_COLUMNS = "id, title, summary, stage, genre";
+const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path";
 
 async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
   let query = supabase.from("siraj_texts").select(TEXT_COLUMNS).order("title");
@@ -202,6 +202,9 @@ async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
     summary: text.summary,
     stage: text.stage as SirajText["stage"],
     genre: text.genre as SirajText["genre"],
+    theme: text.theme as SirajText["theme"],
+    subtitle: text.subtitle,
+    coverPath: text.cover_path,
     pageCount: pages.filter((page) => page.text_id === text.id).length,
   }));
 }
@@ -289,10 +292,18 @@ export const textPagesQueryOptions = (textId: string) =>
       rows(
         await supabase
           .from("siraj_text_pages")
-          .select("ordinal, body, heading")
+          .select("ordinal, body, heading, image_path, image_alt")
           .eq("text_id", textId)
           .order("ordinal", { ascending: true }),
-      ).map((page): SirajPage => ({ ordinal: page.ordinal, body: page.body, heading: page.heading })),
+      ).map(
+        (page): SirajPage => ({
+          ordinal: page.ordinal,
+          body: page.body,
+          heading: page.heading,
+          imagePath: page.image_path,
+          imageAlt: page.image_alt,
+        }),
+      ),
     staleTime: 5 * 60_000,
   });
 

@@ -4143,6 +4143,8 @@ export type Database = {
           body: string
           heading: string | null
           id: string
+          image_alt: string | null
+          image_path: string | null
           ordinal: number
           text_id: string
         }
@@ -4151,6 +4153,8 @@ export type Database = {
           body: string
           heading?: string | null
           id?: string
+          image_alt?: string | null
+          image_path?: string | null
           ordinal: number
           text_id: string
         }
@@ -4158,6 +4162,8 @@ export type Database = {
           body?: string
           heading?: string | null
           id?: string
+          image_alt?: string | null
+          image_path?: string | null
           ordinal?: number
           text_id?: string
         }
@@ -4171,33 +4177,105 @@ export type Database = {
           },
         ]
       }
+      siraj_text_questions: {
+        Row: {
+          ordinal: number
+          prompt: string
+          skill: string
+          text_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ordinal: number
+          prompt: string
+          skill: string
+          text_id: string
+        }
+        Update: {
+          ordinal?: number
+          prompt?: string
+          skill?: string
+          text_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_text_questions_text_id_fkey"
+            columns: ["text_id"]
+            isOneToOne: false
+            referencedRelation: "siraj_texts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      siraj_text_words: {
+        Row: {
+          meaning: string
+          ordinal: number
+          text_id: string
+          word: string
+        }
+        ComputedFields: never
+        Insert: {
+          meaning: string
+          ordinal: number
+          text_id: string
+          word: string
+        }
+        Update: {
+          meaning?: string
+          ordinal?: number
+          text_id?: string
+          word?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_text_words_text_id_fkey"
+            columns: ["text_id"]
+            isOneToOne: false
+            referencedRelation: "siraj_texts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       siraj_texts: {
         Row: {
+          cover_path: string | null
           created_at: string
           genre: string
           id: string
           stage: string
           status: string
+          subtitle: string | null
           summary: string | null
+          target_skills: string | null
+          theme: string | null
           title: string
         }
         ComputedFields: never
         Insert: {
+          cover_path?: string | null
           created_at?: string
           genre: string
           id?: string
           stage: string
           status?: string
+          subtitle?: string | null
           summary?: string | null
+          target_skills?: string | null
+          theme?: string | null
           title: string
         }
         Update: {
+          cover_path?: string | null
           created_at?: string
           genre?: string
           id?: string
           stage?: string
           status?: string
+          subtitle?: string | null
           summary?: string | null
+          target_skills?: string | null
+          theme?: string | null
           title?: string
         }
         Relationships: []

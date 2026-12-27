@@ -34,8 +34,11 @@ const assignment = (rows: SirajProgress[]): SirajAssignment => ({
     id: "t",
     title: "الطائر الحر",
     summary: null,
-    stage: "4-6",
+    stage: "4-5",
     genre: "story",
+    theme: null,
+    subtitle: null,
+    coverPath: null,
     pageCount: 4,
   },
   dueOn: null,
@@ -139,7 +142,7 @@ describe("forms", () => {
     expect(batches([1, 2, 3], 2)).toEqual([[1, 2], [3]]);
   });
   it("maps a grade to its reading stage", () => {
-    expect([2, 4, 6, 7, 9, 10, 12].map(stageOfGrade)).toEqual(["4-6", "4-6", "4-6", "7-9", "7-9", "10-12", "10-12"]);
+    expect([1, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(stageOfGrade)).toEqual(["1-3", "1-3", "4-5", "4-5", "6-7", "6-7", "8-9", "8-9", "10-12", "10-12"]);
     expect(stageOfGrade(null)).toBeNull();
     expect(stageOfGrade(0)).toBeNull();
   });
@@ -169,7 +172,7 @@ describe("forms", () => {
     expect(chapterAt([{ ordinal: 1, heading: null }], 1)).toBeNull();
   });
   it("builds the class dashboard over the enrolled students", () => {
-    const text = { id: "t", title: "نص", summary: null, stage: "4-6" as const, genre: "story" as const, pageCount: 3 };
+    const text = { id: "t", title: "نص", summary: null, stage: "4-5" as const, genre: "story" as const, theme: null, subtitle: null, coverPath: null, pageCount: 3 };
     const p = (studentId: string, furthestPage: number, done: boolean) => ({
       studentId, currentPage: furthestPage, furthestPage, completedAt: done ? "2026-12-27" : null, lastReadAt: "2026-12-27",
     });

@@ -2,18 +2,35 @@
  * Pure helpers for Siraj, the school reading platform: reading status, class summaries and the
  * checks a form makes before sending. The database checks every rule again.
  */
-import type { SirajAssignment, SirajGenre, SirajProgress, SirajStage } from "./domain";
+import type { SirajAssignment, SirajGenre, SirajProgress, SirajStage, SirajTheme } from "./domain";
 
-export const SIRAJ_STAGES: readonly SirajStage[] = ["4-6", "7-9", "10-12"];
+export const SIRAJ_STAGES: readonly SirajStage[] = ["1-3", "4-5", "6-7", "8-9", "10-12"];
+/** The themes of the series, in the order they are shown. */
+export const SIRAJ_THEMES: readonly SirajTheme[] = [
+  "adventure",
+  "mystery",
+  "science_fiction",
+  "history_heritage",
+  "identity",
+  "relationships",
+  "environment",
+];
 /** The library's shelves, in the order they are shown. */
 export const SIRAJ_GENRES: readonly SirajGenre[] = ["story", "informational", "poem", "book", "other"];
 
-/** The ACALA stage of a grade (1–12 by its ordinal); grades before 4 read with stage 4–6. */
+/** The library stage of a grade (1–12 by its ordinal): 1–3, 4–5, 6–7, 8–9, 10–12. */
 export function stageOfGrade(ordinal: number | null): SirajStage | null {
   if (ordinal === null || !Number.isFinite(ordinal) || ordinal < 1) return null;
-  if (ordinal <= 6) return "4-6";
-  if (ordinal <= 9) return "7-9";
+  if (ordinal <= 3) return "1-3";
+  if (ordinal <= 5) return "4-5";
+  if (ordinal <= 7) return "6-7";
+  if (ordinal <= 9) return "8-9";
   return "10-12";
+}
+
+/** The themes present in a list of texts, in series order. */
+export function themesOf<T extends { theme: SirajTheme | null }>(texts: readonly T[]): SirajTheme[] {
+  return SIRAJ_THEMES.filter((theme) => texts.some((text) => text.theme === theme));
 }
 
 /** The library on shelves: the texts of each genre in order, empty shelves left out. */

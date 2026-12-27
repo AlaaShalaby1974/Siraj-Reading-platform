@@ -47,10 +47,26 @@ export type ClassRoster = {
 
 /* ---------- Siraj: the school reading platform ---------- */
 
-export type SirajStage = "4-6" | "7-9" | "10-12";
+export type SirajStage = "1-3" | "4-5" | "6-7" | "8-9" | "10-12";
+/** The seven themes of «سلسلة سراج للقصص القصيرة». */
+export type SirajTheme =
+  | "adventure"
+  | "mystery"
+  | "science_fiction"
+  | "history_heritage"
+  | "identity"
+  | "relationships"
+  | "environment";
 export type SirajGenre = "story" | "informational" | "poem" | "book" | "other";
 /** One page of a library text; a book's page may open a chapter. */
-export type SirajPage = { ordinal: number; body: string; heading: string | null };
+export type SirajPage = {
+  ordinal: number;
+  body: string;
+  heading: string | null;
+  /** An illustration on the page (a file of this site) and its description. */
+  imagePath: string | null;
+  imageAlt: string | null;
+};
 
 export type SirajText = {
   id: string;
@@ -58,6 +74,10 @@ export type SirajText = {
   summary: string | null;
   stage: SirajStage;
   genre: SirajGenre;
+  theme: SirajTheme | null;
+  subtitle: string | null;
+  /** The cover (a file of this site), or null for a generated cover. */
+  coverPath: string | null;
   pageCount: number;
 };
 

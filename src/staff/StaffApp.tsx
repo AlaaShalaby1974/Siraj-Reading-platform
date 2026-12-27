@@ -163,18 +163,18 @@ function Shell({
   return (
     <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
       <div className="min-w-0 flex-1 space-y-6">
-        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-violet-50 shadow-[0_8px_30px_rgba(76,29,149,0.12)] md:aspect-[2560/388]">
-          <img src="/header-banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right md:object-left" />
-          <div className="relative ms-0 flex min-h-[200px] flex-col justify-start gap-3 px-8 pb-10 pt-[2.2%] md:h-full md:w-[42%]">
+        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-violet-50 shadow-[0_8px_30px_rgba(76,29,149,0.12)] lg:h-[172px]">
+          <img src="/header-banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right lg:object-left" />
+          <div className="relative ms-0 flex min-h-[200px] flex-col justify-center gap-1.5 px-8 pb-8 pt-4 lg:justify-start lg:pb-0 lg:pt-4 lg:h-full lg:min-h-0 lg:w-fit lg:pe-28 lg:bg-gradient-to-l lg:from-white/90 lg:via-white/75 lg:to-transparent 2xl:bg-none">
             <p className="flex items-center gap-2 text-base font-semibold text-gray-700">
               {m.hello(fullName)}
               <span className="rounded-full bg-gradient-to-l from-amber-600 to-amber-500 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
             </p>
-            <h1 className="flex items-center gap-3 text-4xl font-extrabold text-indigo-950">
+            <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-extrabold text-indigo-950 xl:text-4xl">
               <BarChart3 className="h-9 w-9 text-violet-600" />
               {sh.title}
             </h1>
-            <p className="text-lg text-gray-600">{sh.subtitle(klass?.name ?? "—")}</p>
+            <p className="whitespace-nowrap text-lg text-gray-600">{sh.subtitle(klass?.name ?? "—")}</p>
           </div>
         </section>
 

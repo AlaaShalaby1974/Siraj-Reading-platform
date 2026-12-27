@@ -3978,46 +3978,6 @@ export type Database = {
           },
         ]
       }
-      siraj_reading_events: {
-        Row: {
-          assignment_id: string | null
-          backfilled: boolean
-          created_at: string
-          id: number
-          new_page: boolean
-          page: number
-          read_on: string
-          student_id: string
-          text_id: string
-          workspace_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          assignment_id?: string | null
-          backfilled?: boolean
-          created_at?: string
-          id?: never
-          new_page: boolean
-          page: number
-          read_on: string
-          student_id: string
-          text_id: string
-          workspace_id: string
-        }
-        Update: {
-          assignment_id?: string | null
-          backfilled?: boolean
-          created_at?: string
-          id?: never
-          new_page?: boolean
-          page?: number
-          read_on?: string
-          student_id?: string
-          text_id?: string
-          workspace_id?: string
-        }
-        Relationships: []
-      }
       siraj_free_reading: {
         Row: {
           completed_at: string | null
@@ -4060,6 +4020,68 @@ export type Database = {
           },
           {
             foreignKeyName: "siraj_free_reading_workspace_id_student_id_fkey"
+            columns: ["workspace_id", "student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      siraj_reading_events: {
+        Row: {
+          assignment_id: string | null
+          backfilled: boolean
+          created_at: string
+          id: number
+          new_page: boolean
+          page: number
+          read_on: string
+          student_id: string
+          text_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id?: string | null
+          backfilled?: boolean
+          created_at?: string
+          id?: never
+          new_page: boolean
+          page: number
+          read_on: string
+          student_id: string
+          text_id: string
+          workspace_id: string
+        }
+        Update: {
+          assignment_id?: string | null
+          backfilled?: boolean
+          created_at?: string
+          id?: never
+          new_page?: boolean
+          page?: number
+          read_on?: string
+          student_id?: string
+          text_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_reading_events_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "siraj_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "siraj_reading_events_text_id_fkey"
+            columns: ["text_id"]
+            isOneToOne: false
+            referencedRelation: "siraj_texts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "siraj_reading_events_workspace_id_student_id_fkey"
             columns: ["workspace_id", "student_id"]
             isOneToOne: false
             referencedRelation: "students"

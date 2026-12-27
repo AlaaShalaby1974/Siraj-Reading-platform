@@ -8,6 +8,12 @@
  */
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
+  BrainCircuit,
+  Building2,
+  CalendarDays,
+  ClipboardCheck,
+  Home,
   BookOpenCheck,
   CheckCircle2,
   ChevronLeft,
@@ -15,7 +21,6 @@ import {
   Download,
   KeyRound,
   Printer,
-  Target,
   Upload,
   Users,
 } from "lucide-react";
@@ -62,7 +67,8 @@ import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
 import type { Period } from "@/lib/analytics";
 import { byStudent, inRange, periodRange } from "@/lib/analytics";
-import { AcalaTab, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
+import { AcalaTab, HomeView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
+import { SkylineBanner } from "@/components/Banner";
 import type { ReportContext } from "./Reports";
 import {
   Card,
@@ -93,7 +99,6 @@ export function StaffApp({
 }) {
   const m = useMessages().staff;
   const [workspaceId, setWorkspaceId] = useState(memberships[0]?.workspaceId ?? "");
-  const [klass, setKlass] = useState<ClassSummary | null>(null);
   const membership = memberships.find((item) => item.workspaceId === workspaceId);
 
   if (!membership) {
@@ -103,124 +108,182 @@ export function StaffApp({
       </Card>
     );
   }
+  return (
+    <Suspense fallback={<Spinner />}>
+      <Shell
+        key={workspaceId}
+        userId={userId}
+        fullName={fullName}
+        membership={membership}
+        memberships={memberships}
+        onWorkspace={setWorkspaceId}
+      />
+    </Suspense>
+  );
+}
+
+type View = "home" | "students" | "assignments" | "reports" | "acala" | "accounts";
+
+const NAV: { view: View; icon: typeof Users }[] = [
+  { view: "home", icon: Home },
+  { view: "students", icon: Users },
+  { view: "assignments", icon: ClipboardCheck },
+  { view: "reports", icon: BarChart3 },
+  { view: "acala", icon: BrainCircuit },
+  { view: "accounts", icon: KeyRound },
+];
+
+function Shell({
+  userId,
+  fullName,
+  membership,
+  memberships,
+  onWorkspace,
+}: {
+  userId: string;
+  fullName: string;
+  membership: Membership;
+  memberships: Membership[];
+  onWorkspace: (id: string) => void;
+}) {
+  const all = useMessages();
+  const m = all.staff;
+  const sh = all.shell;
   const role = roleOf(membership);
+  const [view, setView] = useState<View>("home");
+  const [period, setPeriod] = useState<Period>("30");
+  const { data: classes } = useSuspenseQuery(classesQueryOptions(membership.workspaceId, userId));
+  const [classId, setClassId] = useState<string | null>(
+    () => (classes.find((klass) => klass.teaches) ?? classes[0])?.id ?? null,
+  );
+  const klass = classes.find((item) => item.id === classId) ?? null;
+  const views = NAV.filter((item) => item.view !== "accounts" || role === "admin");
+  const select = "w-full appearance-none bg-transparent text-sm font-semibold text-gray-800 outline-none";
 
   return (
-    <>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">{m.hello(fullName)} 👋</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Pill tone="orange">{m.roles[role]}</Pill>
-            {memberships.length === 1 ? <Pill tone="gray">{membership.workspaceName}</Pill> : null}
+    <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
+      <div className="min-w-0 flex-1 space-y-6">
+        <section className="relative overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-l from-white via-orange-50/60 to-blue-50/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+          <div
+            className="absolute bottom-0 end-0 hidden h-full w-[58%] md:block"
+            style={{ maskImage: "linear-gradient(to right, black 55%, transparent)", WebkitMaskImage: "linear-gradient(to right, black 55%, transparent)" }}
+          >
+            <SkylineBanner className="h-full w-full opacity-75" />
           </div>
-        </div>
-        {memberships.length > 1 ? (
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-gray-600">{m.workspace}</span>
-            <select
-              className="rounded-xl border-2 border-gray-200 bg-white px-4 py-2"
-              value={workspaceId}
-              onChange={(event) => {
-                setWorkspaceId(event.target.value);
-                setKlass(null);
-              }}
-            >
-              {memberships.map((item) => (
-                <option key={item.workspaceId} value={item.workspaceId}>
-                  {item.workspaceName}
+          <div className="relative flex min-h-[160px] flex-col justify-center gap-2 px-7 py-6 md:w-[45%]">
+            <p className="text-sm font-medium text-gray-500">
+              {m.hello(fullName)} · <span className="text-orange-600">{m.roles[role]}</span>
+            </p>
+            <h1 className="flex items-center gap-3 text-3xl font-extrabold text-gray-900">
+              <BarChart3 className="h-8 w-8 text-violet-600" />
+              {sh.title}
+            </h1>
+            <p className="text-gray-600">{sh.subtitle(klass?.name ?? "—")}</p>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 print:hidden">
+          {memberships.length > 1 ? (
+            <Filter icon={Building2} label={sh.filters.workspace}>
+              <select className={select} value={membership.workspaceId} onChange={(event) => onWorkspace(event.target.value)}>
+                {memberships.map((item) => (
+                  <option key={item.workspaceId} value={item.workspaceId}>
+                    {item.workspaceName}
+                  </option>
+                ))}
+              </select>
+            </Filter>
+          ) : null}
+          <Filter icon={Users} label={sh.filters.klass}>
+            <select className={select} value={classId ?? ""} onChange={(event) => setClassId(event.target.value)}>
+              {classes.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.schoolName ? ` — ${item.schoolName}` : ""}
                 </option>
               ))}
             </select>
-          </label>
-        ) : null}
-      </div>
-      <Suspense fallback={<Spinner />}>
+          </Filter>
+          <Filter icon={CalendarDays} label={sh.filters.period}>
+            <select className={select} value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
+              {(["7", "30", "90", "all"] as const).map((key) => (
+                <option key={key} value={key}>
+                  {m.reports.periods[key]}
+                </option>
+              ))}
+            </select>
+          </Filter>
+        </div>
+
         {klass ? (
-          <ClassView
-            klass={klass}
-            role={role}
-            userId={userId}
-            onBack={() => setKlass(null)}
-          />
+          <Suspense fallback={<Spinner />}>
+            <ClassWorkspace key={klass.id} klass={klass} role={role} userId={userId} view={view} period={period} />
+          </Suspense>
         ) : (
-          <ClassList workspaceId={workspaceId} userId={userId} role={role} onOpen={setKlass} />
+          <Card className="text-center text-gray-600">{m.noClasses}</Card>
         )}
-      </Suspense>
-    </>
-  );
-}
+      </div>
 
-/* ---------- Classes ---------- */
-
-function ClassList({
-  workspaceId,
-  userId,
-  role,
-  onOpen,
-}: {
-  workspaceId: string;
-  userId: string;
-  role: Role;
-  onOpen: (klass: ClassSummary) => void;
-}) {
-  const m = useMessages().staff;
-  const { data: classes } = useSuspenseQuery(classesQueryOptions(workspaceId, userId));
-  return (
-    <section>
-      <SectionTitle>{role === "teacher" ? m.myClasses : m.classesTitle}</SectionTitle>
-      {classes.length === 0 ? (
-        <Card className="text-center text-gray-600">{m.noClasses}</Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {classes.map((klass) => (
+      <aside className="w-full shrink-0 overflow-hidden rounded-3xl bg-gradient-to-b from-indigo-950 via-indigo-900 to-violet-900 p-3 text-white shadow-xl lg:sticky lg:top-24 lg:w-64 print:hidden">
+        <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+          {views.map(({ view: key, icon: Icon }) => (
             <button
-              key={klass.id}
+              key={key}
               type="button"
-              onClick={() => onOpen(klass)}
-              className="group overflow-hidden rounded-2xl border-2 border-gray-100 bg-white text-start shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-orange-200 hover:shadow-2xl"
+              onClick={() => setView(key)}
+              className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-start text-sm font-semibold transition-all ${
+                view === key
+                  ? key === "acala"
+                    ? "bg-gradient-to-l from-violet-500 to-fuchsia-500 shadow-lg"
+                    : "bg-gradient-to-l from-orange-500 to-amber-400 text-white shadow-lg"
+                  : "text-indigo-100 hover:bg-white/10"
+              }`}
             >
-              <div className="flex h-28 items-center justify-center bg-gradient-to-br from-orange-400 to-blue-500 text-white">
-                <Users className="h-12 w-12 opacity-90" />
-              </div>
-              <div className="space-y-2 p-5">
-                <h3 className="text-xl font-bold group-hover:text-orange-600">{klass.name}</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
-                  {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
-                  {klass.teaches ? <Pill tone="green">{m.youTeach}</Pill> : null}
-                </div>
-                <span className="flex items-center gap-1 pt-2 text-sm font-semibold text-orange-600">
-                  {m.openClass}
-                  <ChevronLeft className="h-4 w-4" />
-                </span>
-              </div>
+              <Icon className="h-5 w-5" />
+              <span className="flex flex-col">
+                {sh.nav[key]}
+                {key === "acala" ? <span className="text-[11px] font-normal opacity-80">{sh.nav.acalaNote}</span> : null}
+              </span>
             </button>
           ))}
-        </div>
-      )}
-    </section>
+        </nav>
+        <SkylineBanner className="mt-6 hidden h-28 w-full opacity-30 lg:block" />
+      </aside>
+    </div>
   );
 }
 
-type Tab = "overview" | "students" | "reading" | "acala" | "assignments" | "accounts";
+function Filter({ icon: Icon, label, children }: { icon: typeof Users; label: string; children: ReactNode }) {
+  return (
+    <label className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-2.5 shadow-sm">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[11px] text-gray-400">{label}</span>
+        {children}
+      </span>
+    </label>
+  );
+}
 
-function ClassView({
+function ClassWorkspace({
   klass,
   role,
   userId,
-  onBack,
+  view,
+  period,
 }: {
   klass: ClassSummary;
   role: Role;
   userId: string;
-  onBack: () => void;
+  view: View;
+  period: Period;
 }) {
   const all = useMessages();
   const m = all.staff;
   const r = m.reports;
-  const [tab, setTab] = useState<Tab>("overview");
-  const [period, setPeriod] = useState<Period>("30");
+  const [tab, setTab] = useState<"overview" | "reading">("overview");
   const { data: roster } = useSuspenseQuery(rosterQueryOptions(klass));
   const ids = roster.students.map((student) => student.id);
   const { data: assignments } = useSuspenseQuery(sirajClassQueryOptions(klass.workspaceId, klass.id));
@@ -229,14 +292,13 @@ function ClassView({
   const { data: events } = useSuspenseQuery(classEventsQueryOptions(klass.workspaceId, ids));
   const { data: library } = useSuspenseQuery(sirajLibraryQueryOptions);
   const teaches = roster.teachers.includes(userId);
-  const tabs: Tab[] = ["overview", "students", "reading", "acala", "assignments", ...(role === "admin" ? (["accounts"] as const) : [])];
-  const reportTab = tab === "overview" || tab === "students" || tab === "reading";
 
   const today = todayInDubai();
   const first = events.reduce<string | null>((min, event) => (min === null || event.readOn < min ? event.readOn : min), null);
   const range = periodRange(period, today, first);
   const ctx: ReportContext = {
     roster,
+    accounts,
     assignments,
     free,
     events,
@@ -271,81 +333,59 @@ function ClassView({
     }).toFile(`${r.excel.file(klass.name)} - ${r.periods[period]}.xlsx`);
   };
 
-  return (
-    <div>
-      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-orange-600 print:hidden">
-        <ChevronRight className="h-4 w-4" />
-        {m.back}
+  const exportBar = (
+    <div className="flex flex-wrap justify-end gap-2 print:hidden">
+      <button type="button" className={quietButton} onClick={() => void exportExcel()}>
+        <Download className="me-1 inline h-4 w-4" />
+        {r.exportExcel}
       </button>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-3xl font-bold">{klass.name}</h2>
-          {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
-          {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
-          <Pill tone="orange">{r.periods[period]}</Pill>
-        </div>
-        {reportTab ? (
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <label className="flex items-center gap-2 text-sm text-gray-600">
-              {r.period}
-              <select
-                className="rounded-xl border-2 border-gray-200 bg-white px-3 py-2 text-sm"
-                value={period}
-                onChange={(event) => setPeriod(event.target.value as Period)}
-              >
-                {(["7", "30", "90", "all"] as const).map((key) => (
-                  <option key={key} value={key}>
-                    {r.periods[key]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" className={quietButton} onClick={() => void exportExcel()}>
-              <Download className="me-1 inline h-4 w-4" />
-              {r.exportExcel}
-            </button>
-            <button type="button" className={quietButton} onClick={() => window.print()}>
-              <Printer className="me-1 inline h-4 w-4" />
-              {r.exportPdf}
-            </button>
-          </div>
-        ) : null}
-      </div>
-      <div className="mb-6 flex flex-wrap gap-2 print:hidden" role="tablist">
-        {tabs.map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
-              tab === key
-                ? "bg-gradient-to-l from-orange-600 to-orange-500 text-white shadow-md"
-                : key === "acala"
-                  ? "border-2 border-violet-200 bg-white text-violet-700 hover:border-violet-400"
-                  : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
-            }`}
-          >
-            {r.tabs[key]}
-          </button>
-        ))}
-      </div>
-      {tab === "overview" ? <OverviewTab ctx={ctx} /> : null}
-      {tab === "students" ? (
+      <button type="button" className={quietButton} onClick={() => window.print()}>
+        <Printer className="me-1 inline h-4 w-4" />
+        {r.exportPdf}
+      </button>
+    </div>
+  );
+
+  if (view === "home") return <HomeView ctx={ctx} />;
+  if (view === "students")
+    return (
+      <div className="space-y-4">
+        {exportBar}
         <StudentsTab
           ctx={ctx}
           table={<ProgressTab roster={roster} assignments={assignments} accounts={accounts} canReset={role === "admin" || teaches} />}
         />
-      ) : null}
-      {tab === "reading" ? <ReadingTab ctx={ctx} /> : null}
-      {tab === "acala" ? <AcalaTab /> : null}
-      {tab === "assignments" ? (
-        <AssignmentsTab roster={roster} assignments={assignments} teaches={teaches} userId={userId} />
-      ) : null}
-      {tab === "accounts" && role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null}
-    </div>
-  );
+      </div>
+    );
+  if (view === "assignments")
+    return <AssignmentsTab roster={roster} assignments={assignments} teaches={teaches} userId={userId} />;
+  if (view === "reports")
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-2 print:hidden" role="tablist">
+            {(["overview", "reading"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
+                  tab === key ? "bg-gradient-to-l from-orange-600 to-orange-500 text-white shadow-md" : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
+                }`}
+              >
+                {r.tabs[key]}
+              </button>
+            ))}
+          </div>
+          {exportBar}
+        </div>
+        {tab === "overview" ? <OverviewTab ctx={ctx} /> : <ReadingTab ctx={ctx} />}
+      </div>
+    );
+  if (view === "acala") return <AcalaTab />;
+  return role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null;
 }
 
 /* ---------- Progress ---------- */

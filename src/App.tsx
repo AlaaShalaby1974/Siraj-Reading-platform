@@ -104,7 +104,7 @@ export default function App() {
             <StudentApp userId={signedIn.userId} student={signedIn.student} />
           </div>
         ) : signedIn?.kind === "staff" ? (
-          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-[1560px] px-4 py-6 sm:px-6 lg:px-8">
             <StaffApp userId={signedIn.userId} fullName={signedIn.fullName} memberships={signedIn.memberships} />
           </div>
         ) : page === "about" ? (

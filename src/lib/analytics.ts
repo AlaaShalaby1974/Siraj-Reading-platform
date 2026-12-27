@@ -56,7 +56,8 @@ export const studentDays = (events: readonly ReadingEvent[]) =>
 /** Change against the previous period, in percent (null when there is nothing to compare with). */
 export function change(now: number, before: number | null): number | null {
   if (before === null) return null;
-  if (before === 0) return now === 0 ? 0 : null;
+  // Too little before to compare fairly (e.g. 1 page → 40 pages would read as +3,900%).
+  if (before < 3) return now === before ? 0 : null;
   return Math.round(((now - before) / before) * 100);
 }
 

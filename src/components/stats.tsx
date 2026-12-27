@@ -67,7 +67,9 @@ export function KpiCard({
   caption,
   ratio,
   ring,
+  badge,
 }: {
+  badge?: ReactNode;
   icon: LucideIcon;
   tone: Tone;
   label: string;
@@ -106,7 +108,12 @@ export function KpiCard({
           />
         </div>
       ) : null}
-      {caption ? <p className="relative mt-3 text-xs text-gray-500">{caption}</p> : null}
+      {caption || badge ? (
+        <div className="relative mt-3 flex items-end justify-between gap-2">
+          <p className="text-xs leading-relaxed text-gray-500">{caption}</p>
+          {badge ? <span className="flex shrink-0 items-center gap-1.5">{badge}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -210,7 +217,7 @@ export function Delta({ value, note }: { value: number | null; note: string }) {
         flat ? "bg-gray-100 text-gray-500" : up ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
       }`}
     >
-      {flat ? "■" : up ? "▲" : "▼"} <span dir="ltr">{Math.abs(value)}%</span>
+      {flat ? "■" : up ? "▲" : "▼"} <span dir="ltr">{Math.abs(value) > 300 ? "300%+" : `${Math.abs(value)}%`}</span>
     </span>
   );
 }
@@ -232,8 +239,17 @@ export function Source({ text }: { text: string }) {
 export type LineSeries = { label: string; values: number[]; color: string };
 
 /** Lines over labelled points (days or weeks), drawn right to left as Arabic reads. */
-export function LineChart({ labels, series, height = 280 }: { labels: string[]; series: LineSeries[]; height?: number }) {
-  const width = 1100;
+export function LineChart({
+  labels,
+  series,
+  height = 280,
+  width = 1100,
+}: {
+  labels: string[];
+  series: LineSeries[];
+  height?: number;
+  width?: number;
+}) {
   const pad = { top: 16, right: 16, bottom: 34, left: 40 };
   const max = Math.max(1, ...series.flatMap((line) => line.values));
   const nice = Math.ceil(max / 4) * 4 || 4;

@@ -39,7 +39,7 @@ describe("Siraj reports", () => {
   });
 
   it("compares with the previous period", () => {
-    expect([change(15, 10), change(5, 10), change(0, 0), change(3, 0), change(3, null)]).toEqual([50, -50, 0, null, null]);
+    expect([change(15, 10), change(5, 10), change(0, 0), change(3, 0), change(40, 1), change(3, null)]).toEqual([50, -50, 0, null, null, null]);
   });
 
   it("buckets by day up to a month, by week beyond", () => {

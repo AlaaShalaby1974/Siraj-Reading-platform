@@ -29,6 +29,7 @@ import {
   resetStudentPassword,
 } from "@/lib/actions";
 import {
+  classEventsQueryOptions,
   classFreeReadingQueryOptions,
   classesQueryOptions,
   rosterQueryOptions,
@@ -59,7 +60,10 @@ import {
 } from "@/lib/siraj";
 import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
-import { KpiCard, Leaderboard, Legend, Panel as StatsPanel, StackedBar } from "@/components/stats";
+import type { Period } from "@/lib/analytics";
+import { byStudent, inRange, periodRange } from "@/lib/analytics";
+import { AcalaTab, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
+import type { ReportContext } from "./Reports";
 import {
   Card,
   Modal,
@@ -199,7 +203,7 @@ function ClassList({
   );
 }
 
-type Tab = "progress" | "assignments" | "accounts";
+type Tab = "overview" | "students" | "reading" | "acala" | "assignments" | "accounts";
 
 function ClassView({
   klass,
@@ -212,30 +216,102 @@ function ClassView({
   userId: string;
   onBack: () => void;
 }) {
-  const m = useMessages().staff;
-  const [tab, setTab] = useState<Tab>("progress");
+  const all = useMessages();
+  const m = all.staff;
+  const r = m.reports;
+  const [tab, setTab] = useState<Tab>("overview");
+  const [period, setPeriod] = useState<Period>("30");
   const { data: roster } = useSuspenseQuery(rosterQueryOptions(klass));
   const ids = roster.students.map((student) => student.id);
   const { data: assignments } = useSuspenseQuery(sirajClassQueryOptions(klass.workspaceId, klass.id));
   const { data: accounts } = useSuspenseQuery(studentAccountsQueryOptions(klass.workspaceId, ids));
+  const { data: free } = useSuspenseQuery(classFreeReadingQueryOptions(klass.workspaceId, ids));
+  const { data: events } = useSuspenseQuery(classEventsQueryOptions(klass.workspaceId, ids));
+  const { data: library } = useSuspenseQuery(sirajLibraryQueryOptions);
   const teaches = roster.teachers.includes(userId);
-  const tabs: Tab[] = role === "admin" ? ["progress", "assignments", "accounts"] : ["progress", "assignments"];
+  const tabs: Tab[] = ["overview", "students", "reading", "acala", "assignments", ...(role === "admin" ? (["accounts"] as const) : [])];
+  const reportTab = tab === "overview" || tab === "students" || tab === "reading";
 
-  const { data: free } = useQuery(classFreeReadingQueryOptions(klass.workspaceId, ids));
-  const stats = classStats(ids, assignments, accounts, free ?? []);
+  const today = todayInDubai();
+  const first = events.reduce<string | null>((min, event) => (min === null || event.readOn < min ? event.readOn : min), null);
+  const range = periodRange(period, today, first);
+  const ctx: ReportContext = {
+    roster,
+    assignments,
+    free,
+    events,
+    stats: classStats(ids, assignments, accounts, free),
+    range,
+    library,
+  };
+
+  const exportExcel = async () => {
+    const { default: writeXlsxFile } = await import("write-excel-file/browser");
+    const now = inRange(events, range.from, range.to);
+    const live = assignments.filter((item) => item.archivedAt === null);
+    const activity = byStudent(now, ids);
+    const bold = (value: string) => ({ value, fontWeight: "bold" as const });
+    const rows = roster.students.map((student) => {
+      const account = accounts.find((row) => row.studentId === student.id);
+      const act = activity.find((row) => row.studentId === student.id);
+      const mine = free.filter((row) => row.progress.studentId === student.id);
+      return [
+        { value: student.displayName },
+        { value: !account ? m.progress.noAccount : account.mustChangePassword ? m.progress.waiting : m.progress.active },
+        { value: act?.pages ?? 0 },
+        { value: act?.days ?? 0 },
+        { value: m.progress.outOf(live.filter((item) => readingStatus(progressOf(item, student.id)) === "completed").length, live.length) },
+        { value: mine.filter((row) => row.progress.completedAt).length },
+        { value: act?.lastDay ?? "" },
+      ];
+    });
+    await writeXlsxFile([r.excel.columns.map(bold), ...rows], {
+      rightToLeft: true,
+      columns: [{ width: 28 }, { width: 14 }, { width: 18 }, { width: 14 }, { width: 18 }, { width: 22 }, { width: 14 }],
+    }).toFile(`${r.excel.file(klass.name)} - ${r.periods[period]}.xlsx`);
+  };
+
   return (
     <div>
-      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-orange-600">
+      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-orange-600 print:hidden">
         <ChevronRight className="h-4 w-4" />
         {m.back}
       </button>
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h2 className="text-3xl font-bold">{klass.name}</h2>
-        {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
-        {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-3xl font-bold">{klass.name}</h2>
+          {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
+          {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
+          <Pill tone="orange">{r.periods[period]}</Pill>
+        </div>
+        {reportTab ? (
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              {r.period}
+              <select
+                className="rounded-xl border-2 border-gray-200 bg-white px-3 py-2 text-sm"
+                value={period}
+                onChange={(event) => setPeriod(event.target.value as Period)}
+              >
+                {(["7", "30", "90", "all"] as const).map((key) => (
+                  <option key={key} value={key}>
+                    {r.periods[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className={quietButton} onClick={() => void exportExcel()}>
+              <Download className="me-1 inline h-4 w-4" />
+              {r.exportExcel}
+            </button>
+            <button type="button" className={quietButton} onClick={() => window.print()}>
+              <Printer className="me-1 inline h-4 w-4" />
+              {r.exportPdf}
+            </button>
+          </div>
+        ) : null}
       </div>
-      <ClassDashboard stats={stats} roster={roster} />
-      <div className="mb-6 flex flex-wrap gap-2" role="tablist">
+      <div className="mb-6 flex flex-wrap gap-2 print:hidden" role="tablist">
         {tabs.map((key) => (
           <button
             key={key}
@@ -246,106 +322,28 @@ function ClassView({
             className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
               tab === key
                 ? "bg-gradient-to-l from-orange-600 to-orange-500 text-white shadow-md"
-                : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
+                : key === "acala"
+                  ? "border-2 border-violet-200 bg-white text-violet-700 hover:border-violet-400"
+                  : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
             }`}
           >
-            {m.tabs[key]}
+            {r.tabs[key]}
           </button>
         ))}
       </div>
-      {tab === "progress" ? (
-        <ProgressTab roster={roster} assignments={assignments} accounts={accounts} canReset={role === "admin" || teaches} />
+      {tab === "overview" ? <OverviewTab ctx={ctx} /> : null}
+      {tab === "students" ? (
+        <StudentsTab
+          ctx={ctx}
+          table={<ProgressTab roster={roster} assignments={assignments} accounts={accounts} canReset={role === "admin" || teaches} />}
+        />
       ) : null}
+      {tab === "reading" ? <ReadingTab ctx={ctx} /> : null}
+      {tab === "acala" ? <AcalaTab /> : null}
       {tab === "assignments" ? (
         <AssignmentsTab roster={roster} assignments={assignments} teaches={teaches} userId={userId} />
       ) : null}
       {tab === "accounts" && role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null}
-    </div>
-  );
-}
-
-/* ---------- Dashboard ---------- */
-
-function ClassDashboard({ stats, roster }: { stats: ClassStats; roster: ClassRoster }) {
-  const all = useMessages();
-  const m = all.staff.dashboard;
-  const nameOf = (id: string) => roster.students.find((student) => student.id === id)?.displayName ?? "";
-  const pct = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part / whole) * 100));
-  const legend = [
-    { label: all.siraj.assignments.statusLabel.completed, className: "bg-gradient-to-l from-emerald-600 to-teal-400" },
-    { label: all.siraj.assignments.statusLabel.reading, className: "bg-gradient-to-l from-orange-500 to-amber-400" },
-    { label: all.siraj.assignments.statusLabel.not_started, className: "bg-gray-200" },
-  ];
-  return (
-    <div className="mb-10 space-y-6">
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          icon={Users}
-          tone="orange"
-          label={m.students}
-          value={stats.students}
-          ratio={pct(stats.readers, stats.students)}
-          caption={m.readers(stats.readers)}
-        />
-        <KpiCard
-          icon={KeyRound}
-          tone="blue"
-          label={m.accounts}
-          value={`${stats.withAccounts}/${stats.students}`}
-          ratio={pct(stats.withAccounts, stats.students)}
-          caption={m.active(stats.active)}
-        />
-        <KpiCard
-          icon={BookOpenCheck}
-          tone="green"
-          label={m.assignments}
-          value={stats.liveAssignments}
-          caption={m.pages(stats.pages)}
-        />
-        <KpiCard
-          icon={Target}
-          tone="purple"
-          label={m.completion}
-          value={stats.pairs === 0 ? "—" : stats.done}
-          ring={stats.completion}
-          caption={stats.pairs === 0 ? m.noAssignments : m.completionNote(stats.pairs)}
-        />
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <StatsPanel title={m.byAssignment} aside={<Legend items={legend} />} className="lg:col-span-2">
-          {stats.perAssignment.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">{m.noAssignments}</p>
-          ) : (
-            <ul className="space-y-5">
-              {stats.perAssignment.map((row) => (
-                <li key={row.id} className="space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                    <span className="font-semibold text-gray-800">{row.title}</span>
-                    <span className="text-xs text-gray-500">
-                      {m.doneOf(row.summary.completed, row.summary.total)}
-                      {row.dueOn ? ` · ${all.siraj.assignments.due(row.dueOn)}` : ""}
-                    </span>
-                  </div>
-                  <StackedBar
-                    segments={[
-                      { value: row.summary.completed, label: legend[0]!.label, className: legend[0]!.className },
-                      { value: row.summary.reading, label: legend[1]!.label, className: legend[1]!.className },
-                      { value: row.summary.notStarted, label: legend[2]!.label, className: legend[2]!.className },
-                    ]}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </StatsPanel>
-        <StatsPanel title={m.topReaders}>
-          <Leaderboard
-            rows={stats.top.map((row) => ({ name: nameOf(row.studentId), value: row.pages, note: m.finished(row.completed) }))}
-            unit={m.pagesShort}
-            empty={m.noReaders}
-          />
-        </StatsPanel>
-      </div>
     </div>
   );
 }

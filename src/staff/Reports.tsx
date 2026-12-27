@@ -1,0 +1,445 @@
+/**
+ * The report centre of a class: overview, students, reading analysis, and the place kept for ACALA's
+ * diagnostics. Everything is computed from real records (reading events, progress, accounts); with none,
+ * the panels say so. Reading activity is never shown as a performance level.
+ */
+import { BookOpen, BrainCircuit, CalendarDays, FileText, Target, Users } from "lucide-react";
+import { useState } from "react";
+import type { ReadingEvent } from "@/lib/analytics";
+import {
+  activeStudents,
+  addDays,
+  byShelf,
+  byStudent,
+  change,
+  daysBetween,
+  heatmap,
+  inRange,
+  pagesOf,
+  regularity,
+  series,
+  studentDays,
+  topTexts,
+} from "@/lib/analytics";
+import type { ReactNode } from "react";
+import type { ClassRoster, SirajAssignment, SirajProgress, SirajText } from "@/lib/domain";
+import { useMessages } from "@/lib/messages";
+import type { ClassStats } from "@/lib/siraj";
+import { percentRead, progressOf, readingStatus } from "@/lib/siraj";
+import {
+  Delta,
+  HBars,
+  HeatLegend,
+  Heatmap,
+  KpiCard,
+  Leaderboard,
+  Legend,
+  LineChart,
+  Panel,
+  Source,
+  StackedBar,
+} from "@/components/stats";
+import { Modal, Pill } from "@/components/ui";
+
+export type ReportContext = {
+  roster: ClassRoster;
+  assignments: SirajAssignment[];
+  free: { text: SirajText; progress: SirajProgress }[];
+  events: ReadingEvent[];
+  stats: ClassStats;
+  range: { from: string; to: string; prevFrom: string | null; prevTo: string | null };
+  library: SirajText[];
+};
+
+/** "2026-12-27" → "27/12" (day first, as dates are written in the UAE). */
+const shortDay = (day: string) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`;
+
+const nameIn = (roster: ClassRoster) => (id: string) =>
+  roster.students.find((student) => student.id === id)?.displayName ?? "";
+
+/* ---------- 01 Overview ---------- */
+
+export function OverviewTab({ ctx }: { ctx: ReportContext }) {
+  const all = useMessages();
+  const m = all.staff.reports;
+  const d = all.staff.dashboard;
+  const ids = ctx.roster.students.map((student) => student.id);
+  const now = inRange(ctx.events, ctx.range.from, ctx.range.to);
+  const before = ctx.range.prevFrom ? inRange(ctx.events, ctx.range.prevFrom, ctx.range.prevTo) : null;
+  const active = activeStudents(now);
+  const pages = pagesOf(now);
+  const days = studentDays(now);
+  const buckets = series(now, ctx.range.from, ctx.range.to);
+  const weekly = daysBetween(ctx.range.from, ctx.range.to) > 31;
+  const heatDays = Math.min(35, daysBetween(ctx.range.from, ctx.range.to));
+  const dayList = Array.from({ length: heatDays }, (_, i) => addDays(ctx.range.to, -(heatDays - 1 - i)));
+  const grid = heatmap(ctx.events, ids, dayList);
+  const nameOf = nameIn(ctx.roster);
+  const legend = [
+    { label: all.siraj.assignments.statusLabel.completed, className: "bg-gradient-to-l from-emerald-600 to-teal-400" },
+    { label: all.siraj.assignments.statusLabel.reading, className: "bg-gradient-to-l from-orange-500 to-amber-400" },
+    { label: all.siraj.assignments.statusLabel.not_started, className: "bg-gray-200" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi
+          icon={Users}
+          tone="orange"
+          label={m.kpi.active}
+          value={active}
+          caption={m.kpi.activeOf(active, ids.length)}
+          ratio={ids.length === 0 ? 0 : Math.round((active / ids.length) * 100)}
+          delta={change(active, before ? activeStudents(before) : null)}
+          source={m.kpi.activeSource}
+        />
+        <Kpi
+          icon={FileText}
+          tone="blue"
+          label={m.kpi.pages}
+          value={pages}
+          caption={m.kpi.pagesNote}
+          delta={change(pages, before ? pagesOf(before) : null)}
+          source={m.kpi.pagesSource}
+        />
+        <Kpi
+          icon={CalendarDays}
+          tone="green"
+          label={m.kpi.days}
+          value={days}
+          caption={m.kpi.daysNote(active === 0 ? "0" : (days / active).toFixed(1))}
+          delta={change(days, before ? studentDays(before) : null)}
+          source={m.kpi.daysSource}
+        />
+        <Kpi
+          icon={Target}
+          tone="purple"
+          label={m.kpi.completion}
+          value={ctx.stats.completion === null ? "—" : `${ctx.stats.completion}%`}
+          caption={ctx.stats.pairs === 0 ? d.noAssignments : m.kpi.completionNote(ctx.stats.done, ctx.stats.pairs)}
+          ratio={ctx.stats.completion ?? 0}
+          source={m.kpi.completionSource}
+        />
+      </div>
+
+      <Panel
+        title={`${m.trend} · ${m.trendNote(weekly)}`}
+        aside={
+          <Legend
+            items={[
+              { label: m.linePages, className: "bg-orange-500" },
+              { label: m.lineStudents, className: "bg-blue-600" },
+            ]}
+          />
+        }
+      >
+        {now.length === 0 ? (
+          <p className="py-10 text-center text-sm text-gray-500">{m.noActivity}</p>
+        ) : (
+          <LineChart
+            labels={buckets.map((bucket) => shortDay(bucket.from))}
+            series={[
+              { label: m.linePages, values: buckets.map((bucket) => bucket.pages), color: "#f97316" },
+              { label: m.lineStudents, values: buckets.map((bucket) => bucket.students), color: "#2563eb" },
+            ]}
+          />
+        )}
+      </Panel>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Panel title={d.byAssignment} aside={<Legend items={legend} />} className="lg:col-span-2">
+          {ctx.stats.perAssignment.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{d.noAssignments}</p>
+          ) : (
+            <ul className="space-y-5">
+              {ctx.stats.perAssignment.map((row) => (
+                <li key={row.id} className="space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                    <span className="font-semibold text-gray-800">{row.title}</span>
+                    <span className="text-xs text-gray-500">
+                      {d.doneOf(row.summary.completed, row.summary.total)}
+                      {row.dueOn ? ` · ${all.siraj.assignments.due(row.dueOn)}` : ""}
+                    </span>
+                  </div>
+                  <StackedBar
+                    segments={[
+                      { value: row.summary.completed, label: legend[0]!.label, className: legend[0]!.className },
+                      { value: row.summary.reading, label: legend[1]!.label, className: legend[1]!.className },
+                      { value: row.summary.notStarted, label: legend[2]!.label, className: legend[2]!.className },
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel title={d.topReaders}>
+          <Leaderboard
+            rows={byStudent(now, ids)
+              .filter((row) => row.pages > 0)
+              .slice(0, 5)
+              .map((row) => ({ name: nameOf(row.studentId), value: row.pages, note: m.compareRow(row.days, row.texts) }))}
+            unit={m.pagesUnit}
+            empty={m.noActivity}
+          />
+        </Panel>
+      </div>
+
+      <Panel title={`${m.heat} · ${m.heatNote(heatDays)}`} aside={<HeatLegend less={m.heatLess} more={m.heatMore} />}>
+        <Heatmap
+          rows={ctx.roster.students.map((student) => ({ name: student.displayName, values: grid.get(student.id) ?? [] }))}
+          days={dayList}
+          dayLabel={shortDay}
+          cellTitle={(name, day, value) => m.heatCell(name, shortDay(day), value)}
+        />
+      </Panel>
+    </div>
+  );
+}
+
+function Kpi({
+  delta,
+  source,
+  ...card
+}: Parameters<typeof KpiCard>[0] & { delta?: number | null; source: string }) {
+  const m = useMessages().staff.reports;
+  return (
+    <div className="relative">
+      <KpiCard {...card} />
+      <div className="absolute end-5 top-5 flex items-center gap-2">
+        {delta !== undefined ? <Delta value={delta} note={m.vsPrevious} /> : null}
+        <Source text={source} />
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 02 Students ---------- */
+
+export function StudentsTab({ ctx, table }: { ctx: ReportContext; table: ReactNode }) {
+  const m = useMessages().staff.reports;
+  const [open, setOpen] = useState<string | null>(null);
+  const ids = ctx.roster.students.map((student) => student.id);
+  const now = inRange(ctx.events, ctx.range.from, ctx.range.to);
+  const nameOf = nameIn(ctx.roster);
+  const ranking = byStudent(now, ids);
+  return (
+    <div className="space-y-6">
+      <Panel title={m.compare} aside={<span className="text-xs text-gray-500">{m.compareNote}</span>}>
+        <HBars
+          rows={ranking.map((row) => ({
+            key: row.studentId,
+            label: nameOf(row.studentId),
+            value: row.pages,
+            note: m.compareRow(row.days, row.texts),
+          }))}
+          onSelect={setOpen}
+        />
+      </Panel>
+      {table}
+      {open ? <StudentProfile ctx={ctx} studentId={open} onClose={() => setOpen(null)} /> : null}
+    </div>
+  );
+}
+
+function StudentProfile({ ctx, studentId, onClose }: { ctx: ReportContext; studentId: string; onClose: () => void }) {
+  const all = useMessages();
+  const m = all.staff.reports;
+  const mine = ctx.events.filter((event) => event.studentId === studentId);
+  const now = inRange(mine, ctx.range.from, ctx.range.to);
+  const buckets = series(now, ctx.range.from, ctx.range.to);
+  const name = nameIn(ctx.roster)(studentId);
+  const assigned = ctx.assignments
+    .filter((item) => item.archivedAt === null)
+    .map((item) => ({ text: item.text, progress: progressOf(item, studentId), kind: m.profile.assigned }));
+  const free: { text: SirajText; progress: SirajProgress | undefined; kind: string }[] = ctx.free
+    .filter((row) => row.progress.studentId === studentId)
+    .map((row) => ({ text: row.text, progress: row.progress, kind: m.profile.free }));
+  const texts = [...assigned, ...free];
+  return (
+    <Modal title={m.profile.title(name)} onClose={onClose} wide>
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: m.kpi.pages, value: pagesOf(now) },
+          { label: m.kpi.days, value: new Set(now.map((event) => event.readOn)).size },
+          { label: m.profile.texts, value: new Set(now.map((event) => event.textId)).size },
+        ].map((item) => (
+          <div key={item.label} className="rounded-2xl bg-gradient-to-br from-orange-50 to-blue-50 p-4 text-center">
+            <p className="text-3xl font-extrabold text-gray-900">{item.value}</p>
+            <p className="text-xs text-gray-500">{item.label}</p>
+          </div>
+        ))}
+      </div>
+      {now.length > 0 ? (
+        <LineChart
+          height={180}
+          labels={buckets.map((bucket) => shortDay(bucket.from))}
+          series={[{ label: m.linePages, values: buckets.map((bucket) => bucket.pages), color: "#f97316" }]}
+        />
+      ) : (
+        <p className="py-4 text-center text-sm text-gray-500">{m.noActivity}</p>
+      )}
+      <h4 className="font-bold">{m.profile.texts}</h4>
+      {texts.length === 0 ? (
+        <p className="text-sm text-gray-500">{m.profile.none}</p>
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {texts.map((row, index) => {
+            const status = readingStatus(row.progress);
+            return (
+              <li key={`${row.text.id}-${index}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-orange-500" />
+                  <span className="font-medium">{row.text.title}</span>
+                  <Pill tone="gray">{row.kind}</Pill>
+                </span>
+                <span className="flex items-center gap-2">
+                  <Pill tone={status === "completed" ? "green" : status === "reading" ? "orange" : "gray"}>
+                    {all.siraj.assignments.statusLabel[status]}
+                  </Pill>
+                  <span className="w-10 text-end text-xs text-gray-500">
+                    {row.progress ? `${percentRead(row.progress, row.text.pageCount)}%` : "—"}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
+/* ---------- 03 Reading analysis ---------- */
+
+export function ReadingTab({ ctx }: { ctx: ReportContext }) {
+  const all = useMessages();
+  const m = all.staff.reports;
+  const ids = ctx.roster.students.map((student) => student.id);
+  const now = inRange(ctx.events, ctx.range.from, ctx.range.to);
+  const genreOf = (id: string) => ctx.library.find((text) => text.id === id)?.genre;
+  const titleOf = (id: string) => ctx.library.find((text) => text.id === id)?.title ?? "";
+  const shelves = byShelf(now, genreOf);
+  const bands = regularity(now, ids);
+  const top = topTexts(now);
+  const splitTotal = shelves.assigned + shelves.free;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Panel title={m.shelves}>
+          {shelves.shelves.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{m.noActivity}</p>
+          ) : (
+            <HBars
+              rows={shelves.shelves
+                .sort((a, b) => b.pages - a.pages)
+                .map((row) => ({
+                  key: row.genre,
+                  label: all.siraj.shelf[row.genre],
+                  value: row.pages,
+                  note: m.textRow(row.readers),
+                  tone: "from-emerald-600 to-teal-400",
+                }))}
+            />
+          )}
+        </Panel>
+        <Panel title={m.texts}>
+          {top.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{m.noActivity}</p>
+          ) : (
+            <HBars
+              rows={top.map((row) => ({
+                key: row.textId,
+                label: titleOf(row.textId),
+                value: row.readers,
+                note: m.pagesUnit(row.pages),
+                tone: "from-violet-600 to-fuchsia-400",
+              }))}
+            />
+          )}
+        </Panel>
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Panel title={m.regularity} className="lg:col-span-2" aside={<Source text={m.regularityNote} />}>
+          <div className="grid grid-cols-4 items-end gap-4">
+            {(["none", "once", "some", "regular"] as const).map((band, index) => {
+              const value = bands[band];
+              const height = ids.length === 0 ? 0 : (value / ids.length) * 100;
+              const tones = ["from-gray-300 to-gray-200", "from-amber-400 to-amber-300", "from-orange-500 to-amber-400", "from-emerald-600 to-teal-400"];
+              return (
+                <div key={band} className="flex flex-col items-center gap-2">
+                  <span className="text-lg font-extrabold text-gray-800">{value}</span>
+                  <div className="flex h-40 w-full items-end overflow-hidden rounded-2xl bg-gray-50">
+                    <div className={`w-full rounded-2xl bg-gradient-to-t ${tones[index]} transition-all duration-700`} style={{ height: `${height}%` }} />
+                  </div>
+                  <span className="text-center text-xs text-gray-500">{m.regularityBands[band]}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+        <Panel title={m.split}>
+          {splitTotal === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{m.noActivity}</p>
+          ) : (
+            <div className="space-y-4">
+              <StackedBar
+                segments={[
+                  { value: shelves.assigned, label: m.splitAssigned, className: "bg-gradient-to-l from-blue-600 to-sky-400" },
+                  { value: shelves.free, label: m.splitFree, className: "bg-gradient-to-l from-orange-500 to-amber-400" },
+                ]}
+              />
+              {[
+                { label: m.splitAssigned, value: shelves.assigned, dot: "bg-blue-600" },
+                { label: m.splitFree, value: shelves.free, dot: "bg-orange-500" },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2 text-gray-600">
+                    <span className={`h-2.5 w-2.5 rounded-full ${row.dot}`} />
+                    {row.label}
+                  </span>
+                  <span className="font-bold text-gray-800">
+                    {m.pagesUnit(row.value)} · {Math.round((row.value / splitTotal) * 100)}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 04 ACALA ---------- */
+
+export function AcalaTab() {
+  const m = useMessages().staff.reports.acala;
+  return (
+    <div className="overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-blue-50 p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+      <div className="flex flex-wrap items-start gap-5">
+        <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-600 to-fuchsia-400 text-white shadow-lg">
+          <BrainCircuit className="h-8 w-8" />
+        </span>
+        <div className="max-w-3xl flex-1 space-y-3">
+          <h3 className="text-2xl font-bold text-gray-900">{m.title}</h3>
+          <p className="leading-relaxed text-gray-700">{m.body}</p>
+          <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-violet-800">{m.needs}</p>
+        </div>
+      </div>
+      <ol className="mt-8 grid gap-4 md:grid-cols-3">
+        {m.steps.map((step, index) => (
+          <li key={step} className="rounded-2xl border border-violet-100 bg-white p-5">
+            <span className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-700">
+              {index + 1}
+            </span>
+            <p className="text-sm font-medium text-gray-700">{step}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+

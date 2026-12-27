@@ -19,6 +19,7 @@ import type {
   StudentLibrary,
   StudentSession,
 } from "./domain";
+import type { ReadingEvent } from "./analytics";
 import { stageOfGrade } from "./siraj";
 import { supabase } from "./supabase";
 
@@ -370,4 +371,40 @@ export const studentAccountsQueryOptions = (workspaceId: string, studentIds: rea
             createdAt: row.created_at,
           })),
     staleTime: 15_000,
+  });
+
+/* ---------- Reading events (reports) ---------- */
+
+/** Every logged page of these students (a class), oldest first; read in pages of 1,000 rows. */
+export const classEventsQueryOptions = (workspaceId: string, studentIds: readonly string[]) =>
+  queryOptions({
+    queryKey: ["siraj-events", workspaceId, [...studentIds].sort()],
+    queryFn: async (): Promise<ReadingEvent[]> => {
+      if (studentIds.length === 0) return [];
+      const all: ReadingEvent[] = [];
+      for (let from = 0; ; from += 1000) {
+        const page = rows(
+          await supabase
+            .from("siraj_reading_events")
+            .select("id, student_id, text_id, assignment_id, page, new_page, read_on, backfilled")
+            .eq("workspace_id", workspaceId)
+            .in("student_id", [...studentIds])
+            .order("id", { ascending: true })
+            .range(from, from + 999),
+        );
+        all.push(
+          ...page.map((row) => ({
+            studentId: row.student_id,
+            textId: row.text_id,
+            assignmentId: row.assignment_id,
+            page: row.page,
+            newPage: row.new_page,
+            readOn: row.read_on,
+            backfilled: row.backfilled,
+          })),
+        );
+        if (page.length < 1000) return all;
+      }
+    },
+    staleTime: 30_000,
   });

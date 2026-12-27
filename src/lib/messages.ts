@@ -5,6 +5,10 @@ const day = (iso: string) =>
     new Date(`${iso}T00:00:00Z`),
   );
 
+/** Arabic counting: one, two, 3–10 (plural), 11+ (singular accusative). */
+const count = (n: number, one: string, two: string, few: string, many: string) =>
+  n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`;
+
 export const ar = {
   errors: {
     generic: "تعذّر تنفيذ العملية.",
@@ -247,6 +251,77 @@ export const ar = {
       accounts: "لهم حسابات",
       assignments: "تكليفات قائمة",
       completion: "نسبة إنجاز التكليفات",
+    },
+    reports: {
+      tabs: {
+        overview: "01 نظرة عامة",
+        students: "02 أداء الطلاب",
+        reading: "03 تحليل القراءة",
+        acala: "04 التشخيص الذكي ACALA",
+        assignments: "التكليفات",
+        accounts: "حسابات الطلاب",
+      },
+      period: "الفترة",
+      periods: { "7": "آخر 7 أيام", "30": "آخر 30 يومًا", "90": "آخر 90 يومًا", all: "منذ البداية" },
+      exportExcel: "تصدير Excel",
+      exportPdf: "طباعة / PDF",
+      vsPrevious: "مقارنة بالفترة السابقة المساوية لها في الطول",
+      kpi: {
+        active: "الطلاب النشطون",
+        activeOf: (n: number, all: number) => `${n} من ${all} طالبًا قرؤوا في هذه الفترة`,
+        activeSource: "عدد الطلاب الذين فتحوا صفحة واحدة على الأقل في الفترة (من سجل القراءة).",
+        pages: "الصفحات المقروءة",
+        pagesNote: "صفحات يصلها الطالب أول مرة",
+        pagesSource: "كل صفحة يصلها الطالب لأول مرة في نص تُحسب مرة واحدة؛ الرجوع إلى صفحة سبق قراءتها لا يُحسب.",
+        days: "أيام القراءة",
+        daysNote: (avg: string) => `بمعدل ${avg} يوم لكل طالب نشط`,
+        daysSource: "مجموع الأيام التي قرأ فيها كل طالب (يوم الطالب يُحسب مرة واحدة مهما قرأ فيه).",
+        completion: "إنجاز التكليفات",
+        completionNote: (done: number, pairs: number) => `${done} قراءة مكتملة من ${pairs}`,
+        completionSource: "التكليفات القائمة × طلاب الصف الحاليين؛ المكتمل: وصل الطالب إلى آخر صفحة. لا يتأثر بالفترة.",
+      },
+      trend: "تطور نشاط القراءة",
+      trendNote: (weekly: boolean) => (weekly ? "أسبوعيًا" : "يوميًا"),
+      linePages: "الصفحات المقروءة",
+      lineStudents: "الطلاب النشطون",
+      noActivity: "لا توجد قراءة في هذه الفترة.",
+      heat: "خريطة النشاط القرائي",
+      heatNote: (n: number) => `آخر ${n} يومًا`,
+      heatLess: "أقل",
+      heatMore: "أكثر",
+      heatCell: (name: string, day: string, value: number) => `${name} — ${day}: ${value === 0 ? "لم يقرأ" : `${value} صفحة`}`,
+      compare: "مقارنة الطلاب",
+      compareNote: "حسب الصفحات المقروءة في الفترة. اضغط اسم الطالب لعرض ملفه.",
+      compareRow: (days: number, texts: number) =>
+        `${count(days, "يوم واحد", "يومان", "أيام", "يومًا")} · ${count(texts, "نص واحد", "نصان", "نصوص", "نصًا")}`,
+      table: "تفاصيل الطلاب",
+      shelves: "القراءة حسب الرفوف",
+      split: "مصدر القراءة",
+      splitAssigned: "التكليفات",
+      splitFree: "القراءة الحرة",
+      regularity: "الانتظام في القراءة",
+      regularityNote: "عدد الأيام التي قرأ فيها كل طالب خلال الفترة — مؤشر عادة قرائية، لا مستوى أداء.",
+      regularityBands: { none: "لم يقرأ", once: "يوم واحد", some: "2–3 أيام", regular: "4 أيام فأكثر" },
+      texts: "النصوص الأكثر قراءة",
+      textRow: (readers: number) => count(readers, "قارئ واحد", "قارئان", "قرّاء", "قارئًا"),
+      pagesUnit: (n: number) => (n === 0 ? "0 صفحة" : count(n, "صفحة واحدة", "صفحتان", "صفحات", "صفحة")),
+      acala: {
+        title: "التشخيص الذكي ACALA — قريبًا",
+        body: "سراج يعرض نشاط القراءة والإنجاز. أما ACALA فسيعرض ما وراء الأداء: أنماط التعثر في الفهم (الحرفي، والاستدلال، ودمج الأدلة، وفهم السياق)، والأدلة من إجابات الطلاب، والتدخلات العلاجية المقترحة، وتتبع التحسن.",
+        needs: "يتطلب ذلك إجابات حقيقية لأسئلة الفهم بعد النصوص، يعتمد المعلم الحكم عليها. لن تُعرض هنا أي أرقام افتراضية.",
+        steps: ["أسئلة فهم قصيرة بعد كل نص في سراج", "حكم المعلم واعتماده على الإجابات", "التحليل التشخيصي والمجموعات العلاجية"],
+      },
+      profile: {
+        title: (name: string) => `ملف الطالب — ${name}`,
+        texts: "النصوص",
+        assigned: "مكلّف",
+        free: "قراءة حرة",
+        none: "لم يقرأ أي نص بعد.",
+      },
+      excel: {
+        file: (klass: string) => `تقرير سراج - ${klass}`,
+        columns: ["الطالب", "الحساب", "الصفحات في الفترة", "أيام القراءة", "التكليفات المنجزة", "القراءة الحرة المكتملة", "آخر قراءة"],
+      },
     },
     dashboard: {
       students: "طلاب الصف",

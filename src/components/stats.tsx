@@ -1,7 +1,7 @@
 /** Statistics in Siraj's look: KPI cards, a progress ring, stacked bars and a readers' board. */
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 export type Tone = "orange" | "blue" | "green" | "purple";
 
@@ -193,5 +193,212 @@ export function Leaderboard({
         </li>
       ))}
     </ol>
+  );
+}
+
+/* ---------- Change badge and source note ---------- */
+
+/** ▲ 12% / ▼ 8% against the previous period; nothing when there is nothing to compare. */
+export function Delta({ value, note }: { value: number | null; note: string }) {
+  if (value === null) return null;
+  const up = value > 0;
+  const flat = value === 0;
+  return (
+    <span
+      title={note}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+        flat ? "bg-gray-100 text-gray-500" : up ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+      }`}
+    >
+      {flat ? "■" : up ? "▲" : "▼"} <span dir="ltr">{Math.abs(value)}%</span>
+    </span>
+  );
+}
+
+/** A small ⓘ that tells where a figure comes from. */
+export function Source({ text }: { text: string }) {
+  return (
+    <span className="group/source relative inline-flex cursor-help items-center text-gray-400" tabIndex={0} aria-label={text}>
+      ⓘ
+      <span className="pointer-events-none absolute bottom-6 end-0 z-20 hidden w-64 rounded-xl bg-gray-900 px-3 py-2 text-xs leading-relaxed text-white shadow-xl group-hover/source:block group-focus/source:block">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+/* ---------- Line chart ---------- */
+
+export type LineSeries = { label: string; values: number[]; color: string };
+
+/** Lines over labelled points (days or weeks), drawn right to left as Arabic reads. */
+export function LineChart({ labels, series, height = 280 }: { labels: string[]; series: LineSeries[]; height?: number }) {
+  const width = 1100;
+  const pad = { top: 16, right: 16, bottom: 34, left: 40 };
+  const max = Math.max(1, ...series.flatMap((line) => line.values));
+  const nice = Math.ceil(max / 4) * 4 || 4;
+  const n = labels.length;
+  const x = (i: number) => width - pad.right - (n <= 1 ? 0.5 : i / (n - 1)) * (width - pad.left - pad.right);
+  const y = (v: number) => pad.top + (1 - v / nice) * (height - pad.top - pad.bottom);
+  const every = Math.max(1, Math.ceil(n / 8));
+  const [hover, setHover] = useState<number | null>(null);
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img">
+        {[0, 1, 2, 3, 4].map((step) => {
+          const value = (nice / 4) * step;
+          return (
+            <g key={step}>
+              <line x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} stroke="#eef2f7" />
+              <text x={pad.left - 8} y={y(value) + 4} textAnchor="end" fontSize="12" fill="#94a3b8">
+                {value}
+              </text>
+            </g>
+          );
+        })}
+        {labels.map((label, i) =>
+          i % every === 0 || (i === n - 1 && (n - 1) % every >= every / 2) ? (
+            <text key={label} x={x(i)} y={height - 10} textAnchor="middle" fontSize="12" fill="#94a3b8" direction="ltr">
+              {label}
+            </text>
+          ) : null,
+        )}
+        {series.map((line) => {
+          const points = line.values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+          const area = `${x(0)},${y(0)} ${points} ${x(n - 1)},${y(0)}`;
+          return (
+            <g key={line.label}>
+              <polygon points={area} fill={line.color} opacity="0.08" />
+              <polyline points={points} fill="none" stroke={line.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+              {line.values.map((v, i) => (
+                <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : n <= 31 ? 3 : 0} fill="#fff" stroke={line.color} strokeWidth="2" />
+              ))}
+            </g>
+          );
+        })}
+        {labels.map((label, i) => (
+          <rect
+            key={`h${label}`}
+            x={x(i) - (width - pad.left - pad.right) / Math.max(1, n - 1) / 2}
+            y={pad.top}
+            width={(width - pad.left - pad.right) / Math.max(1, n - 1)}
+            height={height - pad.top - pad.bottom}
+            fill="transparent"
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
+          />
+        ))}
+        {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={height - pad.bottom} stroke="#cbd5e1" strokeDasharray="4 4" /> : null}
+      </svg>
+      {hover !== null ? (
+        <div className="pointer-events-none absolute top-2 start-2 rounded-xl bg-gray-900/90 px-3 py-2 text-xs text-white shadow-lg">
+          <p className="mb-1 font-semibold">{labels[hover]}</p>
+          {series.map((line) => (
+            <p key={line.label} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ background: line.color }} />
+              {line.label}: {line.values[hover]}
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------- Heatmap ---------- */
+
+const HEAT = ["bg-gray-100", "bg-orange-100", "bg-orange-200", "bg-orange-400", "bg-orange-600"];
+
+/** Students × days; the deeper the colour, the more pages that day. */
+export function Heatmap({
+  rows,
+  days,
+  dayLabel,
+  cellTitle,
+}: {
+  rows: { name: string; values: number[] }[];
+  days: string[];
+  dayLabel: (day: string) => string;
+  cellTitle: (name: string, day: string, value: number) => string;
+}) {
+  const max = Math.max(1, ...rows.flatMap((row) => row.values));
+  const level = (v: number) => (v === 0 ? 0 : Math.min(4, Math.ceil((v / max) * 4)));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] table-fixed border-separate" style={{ borderSpacing: 3 }}>
+        <thead>
+          <tr>
+            <th className="w-28" />
+            {days.map((day, i) => (
+              <th key={day} className="h-5 overflow-visible whitespace-nowrap text-center align-bottom text-[10px] font-normal text-gray-400" dir="ltr">
+                {i % 7 === 0 ? dayLabel(day) : ""}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <th className="truncate pe-3 text-start text-xs font-medium text-gray-600">{row.name}</th>
+              {row.values.map((value, i) => (
+                <td key={days[i]} title={cellTitle(row.name, days[i]!, value)} className={`h-6 rounded-[5px] ${HEAT[level(value)]}`} />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function HeatLegend({ less, more }: { less: string; more: string }) {
+  return (
+    <span className="flex items-center gap-1 text-xs text-gray-500">
+      {less}
+      {HEAT.map((tone) => (
+        <span key={tone} className={`h-3 w-3 rounded-[3px] ${tone}`} />
+      ))}
+      {more}
+    </span>
+  );
+}
+
+/* ---------- Horizontal bars ---------- */
+
+export function HBars({
+  rows,
+  onSelect,
+}: {
+  rows: { key: string; label: string; value: number; note?: string; tone?: string }[];
+  onSelect?: (key: string) => void;
+}) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <ul className="space-y-3">
+      {rows.map((row) => (
+        <li key={row.key}>
+          <button
+            type="button"
+            disabled={!onSelect}
+            onClick={() => onSelect?.(row.key)}
+            className="w-full space-y-1.5 rounded-xl p-1 text-start transition-colors enabled:hover:bg-orange-50/60"
+          >
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="font-semibold text-gray-800">{row.label}</span>
+              <span className="text-xs text-gray-500">
+                <span className="font-bold text-gray-800">{row.value}</span>
+                {row.note ? ` · ${row.note}` : ""}
+              </span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
+              <div
+                className={`h-full rounded-full bg-gradient-to-l ${row.tone ?? "from-orange-500 to-blue-500"} transition-all duration-700`}
+                style={{ width: `${(row.value / max) * 100}%` }}
+              />
+            </div>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

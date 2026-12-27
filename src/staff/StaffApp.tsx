@@ -164,17 +164,21 @@ function Shell({
     <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
       <div className="min-w-0 flex-1 space-y-6">
         <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-violet-50 shadow-[0_8px_30px_rgba(76,29,149,0.12)] lg:h-[172px]">
-          <img src="/header-banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right lg:object-left" />
+          <picture>
+            {/* laptops: the same scene with fewer towers, so the dome stays clear of the title */}
+            <source media="(min-width: 1024px) and (max-width: 1599px)" srcSet="/header-banner-laptop.webp" />
+            <img src="/header-banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right lg:object-left" />
+          </picture>
           <div className="relative ms-0 flex min-h-[200px] flex-col justify-center gap-1.5 px-8 pb-8 pt-4 lg:justify-start lg:pb-0 lg:pt-4 lg:h-full lg:min-h-0 lg:w-fit lg:pe-28 lg:[text-shadow:0_0_10px_rgba(255,255,255,1),0_0_18px_rgba(255,255,255,0.9),0_0_3px_rgba(255,255,255,1)]">
             <p className="flex items-center gap-2 text-base font-semibold text-gray-700">
               {m.hello(fullName)}
               <span className="rounded-full bg-gradient-to-l from-amber-600 to-amber-500 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
             </p>
-            <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-extrabold text-indigo-950 xl:text-4xl">
+            <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-extrabold text-indigo-950 lg:text-2xl min-[1340px]:text-4xl">
               <BarChart3 className="h-9 w-9 text-violet-600" />
               {sh.title}
             </h1>
-            <p className="whitespace-nowrap text-lg text-gray-600">{sh.subtitle(klass?.name ?? "—")}</p>
+            <p className="whitespace-nowrap text-lg text-gray-600 lg:text-base min-[1340px]:text-lg">{sh.subtitle(klass?.name ?? "—")}</p>
           </div>
         </section>
 

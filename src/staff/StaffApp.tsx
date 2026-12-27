@@ -68,7 +68,7 @@ import { useMessages } from "@/lib/messages";
 import type { Period } from "@/lib/analytics";
 import { byStudent, inRange, periodRange } from "@/lib/analytics";
 import { AcalaTab, HomeView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
-import { LuxuryBanner, RadiantLantern, StarPattern } from "@/components/Banner";
+import { StarPattern } from "@/components/Banner";
 import type { ReportContext } from "./Reports";
 import {
   Card,
@@ -163,15 +163,12 @@ function Shell({
   return (
     <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
       <div className="min-w-0 flex-1 space-y-6">
-        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-[0_8px_30px_rgba(76,29,149,0.10)]">
-          <LuxuryBanner className="absolute inset-0 h-full w-full" />
-          <div className="absolute inset-y-0 end-8 hidden items-center md:flex">
-            <RadiantLantern />
-          </div>
-          <div className="relative flex min-h-[230px] flex-col justify-start gap-3 px-8 pb-16 pt-8 md:w-[42%]">
+        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-violet-50 shadow-[0_8px_30px_rgba(76,29,149,0.12)] md:aspect-[2172/388]">
+          <img src="/header-banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right md:object-left" />
+          <div className="relative ms-0 flex min-h-[200px] flex-col justify-start gap-3 px-8 pb-14 pt-[3%] md:h-full md:w-[38%]">
             <p className="flex items-center gap-2 text-base font-semibold text-gray-700">
               {m.hello(fullName)}
-              <span className="rounded-full bg-gradient-to-l from-amber-500 to-amber-400 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
+              <span className="rounded-full bg-gradient-to-l from-amber-600 to-amber-500 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
             </p>
             <h1 className="flex items-center gap-3 text-4xl font-extrabold text-indigo-950">
               <BarChart3 className="h-9 w-9 text-violet-600" />

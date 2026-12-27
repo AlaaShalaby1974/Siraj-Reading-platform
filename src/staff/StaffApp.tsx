@@ -15,6 +15,7 @@ import {
   Download,
   KeyRound,
   Printer,
+  Target,
   Upload,
   Users,
 } from "lucide-react";
@@ -43,8 +44,9 @@ import type {
   SirajText,
   StudentCredential,
 } from "@/lib/domain";
-import type { ListPlan, ListProblem } from "@/lib/siraj";
+import type { ClassStats, ListPlan, ListProblem } from "@/lib/siraj";
 import {
+  classStats,
   classSummary,
   isOverdue,
   percentRead,
@@ -57,6 +59,7 @@ import {
 } from "@/lib/siraj";
 import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
+import { KpiCard, Leaderboard, Legend, Panel as StatsPanel, StackedBar } from "@/components/stats";
 import {
   Card,
   Modal,
@@ -218,16 +221,8 @@ function ClassView({
   const teaches = roster.teachers.includes(userId);
   const tabs: Tab[] = role === "admin" ? ["progress", "assignments", "accounts"] : ["progress", "assignments"];
 
-  const live = assignments.filter((item) => item.archivedAt === null);
-  const done = live.reduce((sum, item) => sum + classSummary(item, ids).completed, 0);
-  const slots = live.length * ids.length;
-  const cards = [
-    { label: m.stats.students, value: String(ids.length), tint: "from-orange-500 to-orange-600" },
-    { label: m.stats.accounts, value: String(accounts.filter((row) => !row.disabledAt).length), tint: "from-blue-500 to-blue-600" },
-    { label: m.stats.assignments, value: String(live.length), tint: "from-green-500 to-green-600" },
-    { label: m.stats.completion, value: slots === 0 ? "—" : `${Math.round((done / slots) * 100)}%`, tint: "from-purple-500 to-purple-600" },
-  ];
-
+  const { data: free } = useQuery(classFreeReadingQueryOptions(klass.workspaceId, ids));
+  const stats = classStats(ids, assignments, accounts, free ?? []);
   return (
     <div>
       <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-orange-600">
@@ -239,14 +234,7 @@ function ClassView({
         {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
         {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
       </div>
-      <div className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {cards.map((card) => (
-          <div key={card.label} className={`rounded-2xl bg-gradient-to-br ${card.tint} p-5 text-white shadow-xl`}>
-            <p className="text-sm text-white/85">{card.label}</p>
-            <p className="mt-1 text-4xl font-bold">{card.value}</p>
-          </div>
-        ))}
-      </div>
+      <ClassDashboard stats={stats} roster={roster} />
       <div className="mb-6 flex flex-wrap gap-2" role="tablist">
         {tabs.map((key) => (
           <button
@@ -272,6 +260,92 @@ function ClassView({
         <AssignmentsTab roster={roster} assignments={assignments} teaches={teaches} userId={userId} />
       ) : null}
       {tab === "accounts" && role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null}
+    </div>
+  );
+}
+
+/* ---------- Dashboard ---------- */
+
+function ClassDashboard({ stats, roster }: { stats: ClassStats; roster: ClassRoster }) {
+  const all = useMessages();
+  const m = all.staff.dashboard;
+  const nameOf = (id: string) => roster.students.find((student) => student.id === id)?.displayName ?? "";
+  const pct = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part / whole) * 100));
+  const legend = [
+    { label: all.siraj.assignments.statusLabel.completed, className: "bg-gradient-to-l from-emerald-600 to-teal-400" },
+    { label: all.siraj.assignments.statusLabel.reading, className: "bg-gradient-to-l from-orange-500 to-amber-400" },
+    { label: all.siraj.assignments.statusLabel.not_started, className: "bg-gray-200" },
+  ];
+  return (
+    <div className="mb-10 space-y-6">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          icon={Users}
+          tone="orange"
+          label={m.students}
+          value={stats.students}
+          ratio={pct(stats.readers, stats.students)}
+          caption={m.readers(stats.readers)}
+        />
+        <KpiCard
+          icon={KeyRound}
+          tone="blue"
+          label={m.accounts}
+          value={`${stats.withAccounts}/${stats.students}`}
+          ratio={pct(stats.withAccounts, stats.students)}
+          caption={m.active(stats.active)}
+        />
+        <KpiCard
+          icon={BookOpenCheck}
+          tone="green"
+          label={m.assignments}
+          value={stats.liveAssignments}
+          caption={m.pages(stats.pages)}
+        />
+        <KpiCard
+          icon={Target}
+          tone="purple"
+          label={m.completion}
+          value={stats.pairs === 0 ? "—" : stats.done}
+          ring={stats.completion}
+          caption={stats.pairs === 0 ? m.noAssignments : m.completionNote(stats.pairs)}
+        />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <StatsPanel title={m.byAssignment} aside={<Legend items={legend} />} className="lg:col-span-2">
+          {stats.perAssignment.length === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{m.noAssignments}</p>
+          ) : (
+            <ul className="space-y-5">
+              {stats.perAssignment.map((row) => (
+                <li key={row.id} className="space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                    <span className="font-semibold text-gray-800">{row.title}</span>
+                    <span className="text-xs text-gray-500">
+                      {m.doneOf(row.summary.completed, row.summary.total)}
+                      {row.dueOn ? ` · ${all.siraj.assignments.due(row.dueOn)}` : ""}
+                    </span>
+                  </div>
+                  <StackedBar
+                    segments={[
+                      { value: row.summary.completed, label: legend[0]!.label, className: legend[0]!.className },
+                      { value: row.summary.reading, label: legend[1]!.label, className: legend[1]!.className },
+                      { value: row.summary.notStarted, label: legend[2]!.label, className: legend[2]!.className },
+                    ]}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </StatsPanel>
+        <StatsPanel title={m.topReaders}>
+          <Leaderboard
+            rows={stats.top.map((row) => ({ name: nameOf(row.studentId), value: row.pages, note: m.finished(row.completed) }))}
+            unit={m.pagesShort}
+            empty={m.noReaders}
+          />
+        </StatsPanel>
+      </div>
     </div>
   );
 }

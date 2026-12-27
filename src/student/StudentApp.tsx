@@ -38,6 +38,7 @@ import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
 import { Card, Spinner, SectionTitle, gradientText, primaryButton as primary, continueButton as cont } from "@/components/ui";
 import { Logo } from "@/components/Logo";
+import { KpiCard } from "@/components/stats";
 
 /* ---------- Look ---------- */
 
@@ -153,7 +154,7 @@ function StudentHome({ student }: { student: StudentSession }) {
   return (
     <>
       <h1 className="mb-8 text-2xl font-bold text-gray-800">{m.hello(student.displayName)} 👋</h1>
-      <Stats stats={stats} />
+      <Stats stats={stats} assigned={assignments.filter((item) => item.archivedAt === null).length} />
       <StudentAssignments
         student={student}
         onOpen={(assignmentId) => setOpened({ kind: "assignment", assignmentId })}
@@ -178,30 +179,25 @@ function StudentHome({ student }: { student: StudentSession }) {
   );
 }
 
-function Stats({ stats }: { stats: ReturnType<typeof studentStats> }) {
+function Stats({ stats, assigned }: { stats: ReturnType<typeof studentStats>; assigned: number }) {
   const m = useMessages().siraj.student.stats;
-  const cards = [
-    { label: m.completed, value: stats.completed, tint: "from-orange-500 to-orange-600", icon: CheckCircle2 },
-    { label: m.reading, value: stats.reading, tint: "from-blue-500 to-blue-600", icon: Clock },
-    { label: m.pages, value: stats.pages, tint: "from-green-500 to-green-600", icon: FileText },
-    { label: m.open, value: stats.open, tint: "from-purple-500 to-purple-600", icon: BookMarked },
-  ];
+  const done = assigned - stats.open;
+  const ring = assigned === 0 ? null : Math.round((done / assigned) * 100);
   return (
     <section className="mb-12">
       <SectionTitle>{m.title}</SectionTitle>
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map(({ label, value, tint, icon: Icon }) => (
-          <div
-            key={label}
-            className={`rounded-2xl bg-gradient-to-br ${tint} p-6 text-white shadow-xl transition-all hover:scale-105 hover:shadow-2xl`}
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium text-white/85">{label}</span>
-              <Icon className="size-8 text-white/70" />
-            </div>
-            <div className="text-4xl font-bold">{value}</div>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard icon={CheckCircle2} tone="green" label={m.completed} value={stats.completed} caption={m.completedNote} />
+        <KpiCard icon={Clock} tone="orange" label={m.reading} value={stats.reading} caption={m.readingNote} />
+        <KpiCard icon={FileText} tone="blue" label={m.pages} value={stats.pages} caption={m.pagesNote} />
+        <KpiCard
+          icon={BookMarked}
+          tone="purple"
+          label={m.assignments}
+          value={assigned === 0 ? "—" : `${done}/${assigned}`}
+          ring={ring}
+          caption={stats.open === 0 ? m.allDone : m.left(stats.open)}
+        />
       </div>
     </section>
   );

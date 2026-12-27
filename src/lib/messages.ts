@@ -1,4 +1,10 @@
 /** Siraj's interface text (Arabic). The Siraj part is kept in step with ACALA's src/lib/i18n/ar.ts. */
+/** "2026-12-31" → "31 ديسمبر 2026" (Latin digits, as schools in the UAE write them). */
+const day = (iso: string) =>
+  new Intl.DateTimeFormat("ar-AE-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${iso}T00:00:00Z`),
+  );
+
 export const ar = {
   errors: {
     generic: "تعذّر تنفيذ العملية.",
@@ -50,7 +56,7 @@ export const ar = {
     assignments: {
       title: "تكليفات الصف",
       empty: "لم يُكلَّف هذا الصف بأي نص بعد.",
-      due: (date: string) => `الموعد: ${date}`,
+      due: (date: string) => `الموعد: ${day(date)}`,
       overdue: "تجاوز الموعد",
       archived: "مؤرشف",
       summary: (done: number, reading: number, total: number) => `أكمل ${done} · يقرأ ${reading} · من ${total}`,
@@ -168,6 +174,12 @@ export const ar = {
         reading: "قيد القراءة",
         pages: "إجمالي الصفحات",
         open: "واجبات لم تكتمل",
+        assignments: "واجباتي",
+        completedNote: "واجبات وكتب أنهيت قراءتها",
+        readingNote: "تكمل قراءتها من حيث توقفت",
+        pagesNote: "كل صفحة تقرؤها تُحسب لك",
+        allDone: "أحسنت! أنجزت كل واجباتك",
+        left: (n: number) => (n === 1 ? "بقي واجب واحد" : n === 2 ? "بقي واجبان" : `بقي ${n} واجبات`),
       },
       open: "ابدأ القراءة",
       continue: "متابعة القراءة",
@@ -235,6 +247,23 @@ export const ar = {
       accounts: "لهم حسابات",
       assignments: "تكليفات قائمة",
       completion: "نسبة إنجاز التكليفات",
+    },
+    dashboard: {
+      students: "طلاب الصف",
+      readers: (n: number) => (n === 0 ? "لم يبدأ أحد القراءة بعد" : `${n} منهم بدؤوا القراءة`),
+      accounts: "حسابات سراج",
+      active: (n: number) => `${n} دخلوا واختاروا كلمة مرورهم`,
+      assignments: "التكليفات القائمة",
+      pages: (n: number) => `قرأ الصف ${n} صفحة حتى الآن`,
+      completion: "نسبة الإنجاز",
+      completionNote: (pairs: number) => `قراءة مكتملة من ${pairs} (كل تكليف لكل طالب)`,
+      byAssignment: "إنجاز التكليفات",
+      noAssignments: "لا توجد تكليفات قائمة.",
+      doneOf: (done: number, total: number) => `أكمل ${done} من ${total}`,
+      topReaders: "الأكثر قراءة",
+      noReaders: "لم يقرأ أحد بعد.",
+      pagesShort: (n: number) => `${n} صفحة`,
+      finished: (n: number) => `أنهى ${n}`,
     },
     progress: {
       title: "تقدّم الطلاب",

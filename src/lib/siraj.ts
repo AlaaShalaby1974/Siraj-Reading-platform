@@ -269,3 +269,71 @@ export function studentStats(
 export function todayInDubai(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(now);
 }
+
+/** The class dashboard: accounts, assignments and who reads most, over the students enrolled now. */
+export type ClassStats = {
+  students: number;
+  withAccounts: number;
+  /** Accounts whose student has signed in and chosen a password. */
+  active: number;
+  liveAssignments: number;
+  /** Completed student–assignment pairs over all pairs (0–100), null with nothing assigned. */
+  completion: number | null;
+  /** Completed student–assignment pairs, and all pairs. */
+  done: number;
+  pairs: number;
+  /** Students who opened at least one text (assigned or free). */
+  readers: number;
+  pages: number;
+  perAssignment: { id: string; title: string; dueOn: string | null; summary: ClassSummary }[];
+  top: { studentId: string; pages: number; completed: number }[];
+};
+
+export function classStats(
+  studentIds: readonly string[],
+  assignments: readonly SirajAssignment[],
+  accounts: readonly { studentId: string; mustChangePassword: boolean; disabledAt: string | null }[],
+  free: readonly { progress: SirajProgress }[],
+): ClassStats {
+  const live = assignments.filter((item) => item.archivedAt === null);
+  const enrolled = new Set(studentIds);
+  const open = accounts.filter((row) => row.disabledAt === null && enrolled.has(row.studentId));
+  const perAssignment = live.map((item) => ({
+    id: item.id,
+    title: item.text.title,
+    dueOn: item.dueOn,
+    summary: classSummary(item, studentIds),
+  }));
+  const pairs = live.length * studentIds.length;
+  const done = perAssignment.reduce((sum, row) => sum + row.summary.completed, 0);
+  const byStudent = studentIds.map((studentId) => {
+    const all = [
+      ...live.flatMap((item) => {
+        const progress = progressOf(item, studentId);
+        return progress ? [progress] : [];
+      }),
+      ...free.filter((row) => row.progress.studentId === studentId).map((row) => row.progress),
+    ];
+    return {
+      studentId,
+      pages: all.reduce((sum, progress) => sum + progress.furthestPage, 0),
+      completed: all.filter((progress) => progress.completedAt !== null).length,
+    };
+  });
+  return {
+    students: studentIds.length,
+    withAccounts: open.length,
+    active: open.filter((row) => !row.mustChangePassword).length,
+    liveAssignments: live.length,
+    completion: pairs === 0 ? null : Math.round((done / pairs) * 100),
+    done,
+    pairs,
+    readers: byStudent.filter((row) => row.pages > 0).length,
+    pages: byStudent.reduce((sum, row) => sum + row.pages, 0),
+    perAssignment,
+    top: byStudent
+      .filter((row) => row.pages > 0)
+      .sort((a, b) => b.pages - a.pages || b.completed - a.completed)
+      .slice(0, 5),
+  };
+}

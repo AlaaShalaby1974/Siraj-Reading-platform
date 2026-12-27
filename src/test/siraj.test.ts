@@ -3,6 +3,7 @@ import type { SirajAssignment, SirajProgress } from "@/lib/domain";
 import {
   classSummary,
   batches,
+  classStats,
   chapterAt,
   shelves,
   stageOfGrade,
@@ -166,5 +167,32 @@ describe("forms", () => {
     ];
     expect([1, 2, 3, 4].map((page) => chapterAt(pages, page))).toEqual(["الأول", "الأول", "الثاني", "الثاني"]);
     expect(chapterAt([{ ordinal: 1, heading: null }], 1)).toBeNull();
+  });
+  it("builds the class dashboard over the enrolled students", () => {
+    const text = { id: "t", title: "نص", summary: null, stage: "4-6" as const, genre: "story" as const, pageCount: 3 };
+    const p = (studentId: string, furthestPage: number, done: boolean) => ({
+      studentId, currentPage: furthestPage, furthestPage, completedAt: done ? "2026-12-27" : null, lastReadAt: "2026-12-27",
+    });
+    const a = (id: string, progress: ReturnType<typeof p>[], archivedAt: string | null = null) => ({
+      id, workspaceId: "w", classId: "c", text, dueOn: null, note: null, createdAt: "", archivedAt, progress,
+    });
+    const stats = classStats(
+      ["s1", "s2", "s3"],
+      [a("a1", [p("s1", 3, true), p("s2", 1, false)]), a("a2", []), a("old", [p("s3", 3, true)], "2026-12-01")],
+      [
+        { studentId: "s1", mustChangePassword: false, disabledAt: null },
+        { studentId: "s2", mustChangePassword: true, disabledAt: null },
+        { studentId: "gone", mustChangePassword: false, disabledAt: null },
+      ],
+      [{ progress: p("s2", 6, true) }],
+    );
+    expect([stats.students, stats.withAccounts, stats.active, stats.liveAssignments, stats.completion]).toEqual([3, 2, 1, 2, 17]);
+    expect([stats.readers, stats.pages]).toEqual([2, 10]);
+    expect(stats.top).toEqual([
+      { studentId: "s2", pages: 7, completed: 1 },
+      { studentId: "s1", pages: 3, completed: 1 },
+    ]);
+    expect(stats.perAssignment.map((row) => row.summary.completed)).toEqual([1, 0]);
+    expect(classStats([], [], [], []).completion).toBeNull();
   });
 });

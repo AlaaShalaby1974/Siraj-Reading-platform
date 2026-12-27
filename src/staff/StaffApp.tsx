@@ -224,7 +224,7 @@ function Shell({
         )}
       </div>
 
-      <aside className="w-full shrink-0 overflow-hidden rounded-3xl bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] p-3 text-white shadow-xl lg:sticky lg:top-24 lg:w-64 print:hidden">
+      <aside className="flex w-full shrink-0 flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] p-3 text-white shadow-xl lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)] lg:w-64 lg:rounded-s-none lg:rounded-e-3xl print:hidden">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
           {views.map(({ view: key, icon: Icon }) => (
             <button
@@ -247,7 +247,7 @@ function Shell({
             </button>
           ))}
         </nav>
-        <SkylineBanner className="mt-6 hidden h-28 w-full opacity-30 lg:block" />
+        <SkylineBanner className="mt-auto hidden h-32 w-full opacity-30 lg:block" />
       </aside>
     </div>
   );

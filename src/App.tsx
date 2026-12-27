@@ -41,7 +41,11 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-orange-50 via-white to-blue-50 font-siraj text-gray-900" dir="rtl" lang="ar">
       <header className="sticky top-0 z-40 border-b border-orange-100 bg-white/90 shadow-sm backdrop-blur-lg">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div
+          className={`mx-auto flex h-20 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 ${
+            signedIn?.kind === "staff" ? "max-w-none" : "max-w-7xl"
+          }`}
+        >
           <button type="button" onClick={() => setPage("home")} className="flex items-center gap-3 transition-opacity hover:opacity-80">
             <Logo />
             <div className="text-start">
@@ -113,7 +117,7 @@ export default function App() {
             <StudentApp userId={signedIn.userId} student={signedIn.student} />
           </div>
         ) : signedIn?.kind === "staff" ? (
-          <div className="mx-auto max-w-[1560px] px-4 py-6 sm:px-6 lg:px-8">
+          <div className="w-full py-6 pe-4 ps-4 sm:pe-6 lg:pe-6 lg:ps-0">
             <StaffApp userId={signedIn.userId} fullName={signedIn.fullName} memberships={signedIn.memberships} />
           </div>
         ) : page === "about" ? (

@@ -46,7 +46,16 @@ export default function App() {
             <Logo />
             <div className="text-start">
               <p className={`text-2xl font-bold ${gradientText}`}>{m.siraj.name}</p>
-              <p className="text-xs text-gray-600">{m.siraj.tagline}</p>
+              {signedIn?.kind === "staff" ? (
+                <p className="text-xs leading-tight text-gray-600">
+                  {m.site.platform}
+                  <span className="block text-[10px] tracking-wide text-gray-400" dir="ltr">
+                    SIRAJ Reading Platform
+                  </span>
+                </p>
+              ) : (
+                <p className="text-xs text-gray-600">{m.siraj.tagline}</p>
+              )}
             </div>
           </button>
           <div className="flex items-center gap-4">

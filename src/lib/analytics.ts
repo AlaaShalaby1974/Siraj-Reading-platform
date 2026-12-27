@@ -63,13 +63,17 @@ export function change(now: number, before: number | null): number | null {
 
 export type Bucket = { label: string; from: string; to: string; pages: number; students: number };
 
-/** The period in buckets: days up to 31 days, otherwise weeks (7 days, the last one possibly shorter). */
-export function series(events: readonly ReadingEvent[], from: string, to: string): Bucket[] {
+/** The period in buckets: days up to 31 days, otherwise weeks. Weeks end on the last day, so the newest
+ *  bucket is a full week and only the oldest may be shorter. */
+export function series(events: readonly ReadingEvent[], from: string, to: string, forceStep?: number): Bucket[] {
   const length = daysBetween(from, to);
-  const step = length <= 31 ? 1 : 7;
+  const step = forceStep ?? (length <= 31 ? 1 : 7);
+  const count = Math.ceil(length / step);
   const buckets: Bucket[] = [];
-  for (let start = from; start <= to; start = addDays(start, step)) {
-    const end = addDays(start, step - 1) > to ? to : addDays(start, step - 1);
+  for (let i = count - 1; i >= 0; i--) {
+    const end = addDays(to, -i * step);
+    const startRaw = addDays(end, -(step - 1));
+    const start = startRaw < from ? from : startRaw;
     const slice = inRange(events, start, end);
     buckets.push({ label: start, from: start, to: end, pages: pagesOf(slice), students: activeStudents(slice) });
   }

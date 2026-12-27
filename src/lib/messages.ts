@@ -217,6 +217,7 @@ export const ar = {
     },
   },
   site: {
+    platform: "منصة سراج للقراءة",
     home: "الرئيسية",
     about: "من نحن",
     signIn: {
@@ -289,8 +290,12 @@ export const ar = {
       total: "إجمالي الطلاب",
       totalNote: (accounts: number) => `${accounts} لهم حسابات في سراج`,
       perDay: "معدل الصفحات اليومي",
-      perDayNote: "لكل طالب نشط في أيام قراءته",
+      perDayNote: "صفحة لكل طالب في يوم قراءته",
+      growth: "معدل التحسن",
+      growthNone: "يظهر بعد فترة كاملة من القراءة",
     },
+    shelves: "القراءة حسب الرفوف",
+    studentsWord: "طالبًا",
   },
   staff: {
     hello: (name: string) => `أهلًا ${name}`,

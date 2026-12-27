@@ -1,4 +1,4 @@
-/** An original Emirati skyline for page headers: towers, palms, a lattice dome and the flag. */
+/** An original, generic Gulf-city skyline for page headers: towers, palms and a domed hall (no landmark, no flag). */
 export function SkylineBanner({ className = "" }: { className?: string }) {
   const towers = [
     [40, 70, 26], [72, 52, 18], [96, 88, 22], [124, 60, 16], [146, 104, 24], [176, 74, 18],
@@ -39,15 +39,13 @@ export function SkylineBanner({ className = "" }: { className?: string }) {
           ))}
         </g>
       ))}
-      {/* lattice dome */}
+      {/* a low domed hall with arches (generic) */}
       <g transform="translate(470 0)">
-        <path d="M0 128 Q90 72 180 128 Z" fill="#e2e8f0" />
-        <path d="M0 128 Q90 72 180 128" fill="none" stroke="#94a3b8" strokeWidth="2" />
-        {[20, 45, 70, 90, 110, 135, 160].map((x) => (
-          <line key={x} x1={x} y1="128" x2="90" y2="94" stroke="#cbd5e1" strokeWidth="1" />
+        <path d="M10 128 Q90 84 170 128 Z" fill="#e2e8f0" />
+        <path d="M10 128 Q90 84 170 128" fill="none" stroke="#94a3b8" strokeWidth="2" />
+        {[40, 70, 100, 130].map((x) => (
+          <path key={x} d={`M${x} 128 v-8 a7 7 0 0 1 14 0 v8`} fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1" />
         ))}
-        <path d="M30 116 Q90 88 150 116" fill="none" stroke="#cbd5e1" strokeWidth="1" />
-        <rect x="40" y="122" width="100" height="6" fill="#cbd5e1" />
       </g>
       {/* palms */}
       {[400, 430, 690, 720].map((x, i) => (
@@ -58,14 +56,6 @@ export function SkylineBanner({ className = "" }: { className?: string }) {
           ))}
         </g>
       ))}
-      {/* flag */}
-      <g transform="translate(372 30)">
-        <line x1="0" y1="0" x2="0" y2="98" stroke="#64748b" strokeWidth="2" />
-        <rect x="1" y="2" width="9" height="24" fill="#dc2626" />
-        <rect x="10" y="2" width="30" height="8" fill="#16a34a" />
-        <rect x="10" y="10" width="30" height="8" fill="#ffffff" stroke="#e5e7eb" strokeWidth="0.5" />
-        <rect x="10" y="18" width="30" height="8" fill="#111827" />
-      </g>
       <rect y="128" width="760" height="22" fill="url(#water)" />
     </svg>
   );

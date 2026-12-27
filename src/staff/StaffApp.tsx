@@ -224,7 +224,7 @@ function Shell({
         )}
       </div>
 
-      <aside className="w-full shrink-0 overflow-hidden rounded-3xl bg-gradient-to-b from-indigo-950 via-indigo-900 to-violet-900 p-3 text-white shadow-xl lg:sticky lg:top-24 lg:w-64 print:hidden">
+      <aside className="w-full shrink-0 overflow-hidden rounded-3xl bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] p-3 text-white shadow-xl lg:sticky lg:top-24 lg:w-64 print:hidden">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
           {views.map(({ view: key, icon: Icon }) => (
             <button
@@ -235,7 +235,7 @@ function Shell({
                 view === key
                   ? key === "acala"
                     ? "bg-gradient-to-l from-violet-500 to-fuchsia-500 shadow-lg"
-                    : "bg-gradient-to-l from-orange-500 to-amber-400 text-white shadow-lg"
+                    : "bg-gradient-to-l from-violet-600 to-indigo-500 text-white shadow-lg ring-1 ring-white/20"
                   : "text-indigo-100 hover:bg-white/10"
               }`}
             >

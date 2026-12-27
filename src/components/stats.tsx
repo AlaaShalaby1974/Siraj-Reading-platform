@@ -5,11 +5,11 @@ import { useId, useState } from "react";
 
 export type Tone = "orange" | "blue" | "green" | "purple";
 
-const TONES: Record<Tone, { chip: string; bar: string; soft: string; from: string; to: string }> = {
-  orange: { chip: "from-orange-500 to-amber-400", bar: "from-orange-500 to-amber-400", soft: "bg-orange-50", from: "#f97316", to: "#fbbf24" },
-  blue: { chip: "from-blue-600 to-sky-400", bar: "from-blue-600 to-sky-400", soft: "bg-blue-50", from: "#2563eb", to: "#38bdf8" },
-  green: { chip: "from-emerald-600 to-teal-400", bar: "from-emerald-600 to-teal-400", soft: "bg-emerald-50", from: "#059669", to: "#2dd4bf" },
-  purple: { chip: "from-violet-600 to-fuchsia-400", bar: "from-violet-600 to-fuchsia-400", soft: "bg-violet-50", from: "#7c3aed", to: "#e879f9" },
+const TONES: Record<Tone, { chip: string; bar: string; soft: string; card: string; from: string; to: string }> = {
+  orange: { chip: "from-orange-500 to-amber-400", bar: "from-orange-500 to-amber-400", soft: "bg-orange-50", card: "border-orange-200 bg-gradient-to-br from-orange-50/90 to-white", from: "#f97316", to: "#fbbf24" },
+  blue: { chip: "from-blue-600 to-sky-400", bar: "from-blue-600 to-sky-400", soft: "bg-blue-50", card: "border-blue-200 bg-gradient-to-br from-blue-50/90 to-white", from: "#2563eb", to: "#38bdf8" },
+  green: { chip: "from-emerald-600 to-teal-400", bar: "from-emerald-600 to-teal-400", soft: "bg-emerald-50", card: "border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-white", from: "#059669", to: "#2dd4bf" },
+  purple: { chip: "from-violet-600 to-fuchsia-400", bar: "from-violet-600 to-fuchsia-400", soft: "bg-violet-50", card: "border-violet-200 bg-gradient-to-br from-violet-50/90 to-white", from: "#7c3aed", to: "#e879f9" },
 };
 
 /** A circular gauge, 0–100. */
@@ -68,7 +68,9 @@ export function KpiCard({
   ratio,
   ring,
   badge,
+  tinted = false,
 }: {
+  tinted?: boolean;
   badge?: ReactNode;
   icon: LucideIcon;
   tone: Tone;
@@ -82,17 +84,27 @@ export function KpiCard({
 }) {
   const t = TONES[tone];
   return (
-    <div className="group relative overflow-hidden rounded-3xl border border-gray-100 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)]">
-      <span className={`absolute -bottom-16 -end-12 h-36 w-36 rounded-full ${t.soft} transition-transform duration-500 group-hover:scale-125`} aria-hidden="true" />
+    <div
+      className={`group relative overflow-hidden rounded-3xl border p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(15,23,42,0.10)] ${
+        tinted ? t.card : "border-gray-100 bg-white"
+      }`}
+    >
+      {tinted ? null : (
+        <span className={`absolute -bottom-16 -end-12 h-36 w-36 rounded-full ${t.soft} transition-transform duration-500 group-hover:scale-125`} aria-hidden="true" />
+      )}
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-3">
           <div className="flex items-center gap-3">
-            <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${t.chip} text-white shadow-md`}>
+            <span className={`flex h-11 w-11 items-center justify-center ${tinted ? "rounded-full" : "rounded-2xl"} bg-gradient-to-br ${t.chip} text-white shadow-md`}>
               <Icon className="h-5 w-5" />
             </span>
             <span className="text-sm font-medium text-gray-500">{label}</span>
           </div>
-          <p className="text-4xl font-extrabold tracking-tight text-gray-900 tabular-nums">{value}</p>
+          <p className="text-4xl font-extrabold tracking-tight text-gray-900 tabular-nums">
+            <span dir="ltr" className="inline-block">
+              {value}
+            </span>
+          </p>
         </div>
         {ring !== undefined ? (
           <Ring value={ring} tone={tone}>
@@ -244,17 +256,20 @@ export function LineChart({
   series,
   height = 280,
   width = 1100,
+  valueLabels = false,
 }: {
+  valueLabels?: boolean;
   labels: string[];
   series: LineSeries[];
   height?: number;
   width?: number;
 }) {
-  const pad = { top: 16, right: 16, bottom: 34, left: 40 };
+  const pad = { top: valueLabels ? 40 : 16, right: 24, bottom: 34, left: 40 };
   const max = Math.max(1, ...series.flatMap((line) => line.values));
   const nice = Math.ceil(max / 4) * 4 || 4;
   const n = labels.length;
-  const x = (i: number) => width - pad.right - (n <= 1 ? 0.5 : i / (n - 1)) * (width - pad.left - pad.right);
+  // Time runs left to right, as in most dashboards (also in Arabic ones).
+  const x = (i: number) => pad.left + (n <= 1 ? 0.5 : i / (n - 1)) * (width - pad.left - pad.right);
   const y = (v: number) => pad.top + (1 - v / nice) * (height - pad.top - pad.bottom);
   const every = Math.max(1, Math.ceil(n / 8));
   const [hover, setHover] = useState<number | null>(null);
@@ -287,8 +302,18 @@ export function LineChart({
               <polygon points={area} fill={line.color} opacity="0.08" />
               <polyline points={points} fill="none" stroke={line.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
               {line.values.map((v, i) => (
-                <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : n <= 31 ? 3 : 0} fill="#fff" stroke={line.color} strokeWidth="2" />
+                <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 6 : n <= 31 ? (valueLabels ? 5 : 3) : 0} fill="#fff" stroke={line.color} strokeWidth="2.5" />
               ))}
+              {valueLabels
+                ? line.values.map((v, i) => (
+                    <g key={`v${i}`}>
+                      <rect x={x(i) - 18} y={y(v) - 32} width="36" height="20" rx="6" fill="#fff" stroke="#e5e7eb" />
+                      <text x={x(i)} y={y(v) - 18} textAnchor="middle" fontSize="12" fontWeight="700" fill="#1f2937">
+                        {v}
+                      </text>
+                    </g>
+                  ))
+                : null}
             </g>
           );
         })}
@@ -341,24 +366,26 @@ export function Heatmap({
   const level = (v: number) => (v === 0 ? 0 : Math.min(4, Math.ceil((v / max) * 4)));
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] table-fixed border-separate" style={{ borderSpacing: 3 }}>
+      <table className="w-full min-w-[640px] table-fixed border-separate" style={{ borderSpacing: 3 }} dir="ltr">
         <thead>
           <tr>
-            <th className="w-28" />
             {days.map((day, i) => (
-              <th key={day} className="h-5 overflow-visible whitespace-nowrap text-center align-bottom text-[10px] font-normal text-gray-400" dir="ltr">
-                {i % 7 === 0 ? dayLabel(day) : ""}
+              <th key={day} className="h-5 overflow-visible whitespace-nowrap text-center align-bottom text-[10px] font-normal text-gray-400">
+                {(days.length - 1 - i) % 7 === 0 ? dayLabel(day) : ""}
               </th>
             ))}
+            <th className="w-28" />
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.name}>
-              <th className="truncate pe-3 text-start text-xs font-medium text-gray-600">{row.name}</th>
               {row.values.map((value, i) => (
                 <td key={days[i]} title={cellTitle(row.name, days[i]!, value)} className={`h-6 rounded-[5px] ${HEAT[level(value)]}`} />
               ))}
+              <th className="truncate ps-3 text-end text-xs font-medium text-gray-600" dir="rtl">
+                {row.name}
+              </th>
             </tr>
           ))}
         </tbody>
@@ -416,5 +443,76 @@ export function HBars({
         </li>
       ))}
     </ul>
+  );
+}
+
+/* ---------- Donut ---------- */
+
+export type DonutSlice = { label: string; value: number; color: string };
+
+/** Parts of a whole (2–5 slices), the total in the middle and the shares beside it. */
+export function Donut({
+  slices,
+  center,
+  centerNote,
+  size = 168,
+}: {
+  slices: DonutSlice[];
+  center: string | number;
+  centerNote: string;
+  size?: number;
+}) {
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  const stroke = 26;
+  const radius = (size - stroke) / 2;
+  const length = 2 * Math.PI * radius;
+  let offset = 0;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-6">
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+          <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#f1f5f9" strokeWidth={stroke} />
+          {total > 0
+            ? slices.map((slice) => {
+                const part = (slice.value / total) * length;
+                const gap = slices.filter((s) => s.value > 0).length > 1 ? 3 : 0;
+                const el = (
+                  <circle
+                    key={slice.label}
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke={slice.color}
+                    strokeWidth={stroke}
+                    strokeDasharray={`${Math.max(0, part - gap)} ${length}`}
+                    strokeDashoffset={-offset}
+                    style={{ transition: "stroke-dasharray 800ms ease" }}
+                  />
+                );
+                offset += part;
+                return slice.value > 0 ? el : null;
+              })
+            : null}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-3xl font-extrabold text-gray-900">{center}</span>
+          <span className="text-xs text-gray-500">{centerNote}</span>
+        </div>
+      </div>
+      <ul className="min-w-[150px] space-y-3">
+        {slices.map((slice) => (
+          <li key={slice.label} className="flex items-center justify-between gap-4 text-sm">
+            <span className="flex items-center gap-2 font-medium text-gray-700">
+              <span className="h-3 w-3 rounded-full" style={{ background: slice.color }} />
+              {slice.label}
+            </span>
+            <span className="text-gray-500">
+              <span className="font-bold text-gray-900">{total === 0 ? 0 : Math.round((slice.value / total) * 100)}%</span> ({slice.value})
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

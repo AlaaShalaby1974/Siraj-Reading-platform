@@ -38,6 +38,7 @@ import {
   Panel,
   Source,
   StackedBar,
+  Donut,
 } from "@/components/stats";
 import { Modal, Pill } from "@/components/ui";
 import type { Insight } from "@/lib/insights";
@@ -76,26 +77,31 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
   const pages = pagesOf(now);
   const days = studentDays(now);
   const perDay = days === 0 ? 0 : pages / days;
-  const perDayBefore = before && studentDays(before) > 0 ? pagesOf(before) / studentDays(before) : before ? 0 : null;
-  const buckets = series(now, ctx.range.from, ctx.range.to);
-  const weekly = daysBetween(ctx.range.from, ctx.range.to) > 31;
+  const growth = change(pages, before ? pagesOf(before) : null);
+  const length = daysBetween(ctx.range.from, ctx.range.to);
+  const buckets = series(now, ctx.range.from, ctx.range.to, length <= 7 ? 1 : 7);
   const list = insights({ studentIds: ids, accounts: ctx.accounts, assignments: ctx.assignments, events: ctx.events, range: ctx.range, today });
   const follow = followUps({ studentIds: ids, accounts: ctx.accounts, assignments: ctx.assignments, events: ctx.events, today });
   const nameOf = nameIn(ctx.roster);
   const openAccounts = ctx.accounts.filter((row) => row.disabledAt === null).length;
-  const legend = [
-    { label: all.siraj.assignments.statusLabel.completed, className: "bg-gradient-to-l from-emerald-600 to-teal-400" },
-    { label: all.siraj.assignments.statusLabel.reading, className: "bg-gradient-to-l from-orange-500 to-amber-400" },
-    { label: all.siraj.assignments.statusLabel.not_started, className: "bg-gray-200" },
-  ];
+  const bands = regularity(now, ids);
+  const genreOf = (id: string) => ctx.library.find((text) => text.id === id)?.genre;
+  const shelfRows = byShelf(now, genreOf).shelves.sort((a, b) => b.pages - a.pages);
+  const shelfTotal = shelfRows.reduce((sum, row) => sum + row.pages, 0);
+  const totals = ctx.stats.perAssignment.reduce(
+    (sum, row) => ({ done: sum.done + row.summary.completed, reading: sum.reading + row.summary.reading, none: sum.none + row.summary.notStarted }),
+    { done: 0, reading: 0, none: 0 },
+  );
+  const status = all.siraj.assignments.statusLabel;
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi icon={Users} tone="purple" label={sh.kpi.total} value={ids.length} caption={sh.kpi.totalNote(openAccounts)} source={m.kpi.activeSource} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Kpi tinted icon={Users} tone="purple" label={sh.kpi.total} value={ids.length} caption={sh.kpi.totalNote(openAccounts)} source={m.kpi.activeSource} />
         <Kpi
+          tinted
           icon={User}
-          tone="orange"
+          tone="blue"
           label={m.kpi.active}
           value={active}
           ratio={ids.length === 0 ? 0 : Math.round((active / ids.length) * 100)}
@@ -103,83 +109,92 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
           delta={change(active, before ? activeStudents(before) : null)}
           source={m.kpi.activeSource}
         />
-        <Kpi icon={FileText} tone="blue" label={m.kpi.pages} value={pages} caption={m.kpi.pagesNote} delta={change(pages, before ? pagesOf(before) : null)} source={m.kpi.pagesSource} />
         <Kpi
-          icon={Gauge}
-          tone="green"
+          tinted
+          icon={BookOpen}
+          tone="orange"
           label={sh.kpi.perDay}
           value={perDay.toFixed(1)}
-          caption={sh.kpi.perDayNote}
-          delta={change(Math.round(perDay * 10), perDayBefore === null ? null : Math.round(perDayBefore * 10))}
-          source={m.kpi.daysSource}
+          caption={`${sh.kpi.perDayNote} · ${m.pagesUnit(pages)}`}
+          source={m.kpi.pagesSource}
         />
         <Kpi
-          icon={Target}
-          tone="purple"
+          tinted
+          icon={CheckCircle2}
+          tone="green"
           label={m.kpi.completion}
           value={ctx.stats.completion === null ? "—" : `${ctx.stats.completion}%`}
-          ratio={ctx.stats.completion ?? 0}
-          caption={ctx.stats.pairs === 0 ? d.noAssignments : m.kpi.completionNote(ctx.stats.done, ctx.stats.pairs)}
+          caption={ctx.stats.pairs === 0 ? d.noAssignments : `(${ctx.stats.done} من ${ctx.stats.pairs})`}
           source={m.kpi.completionSource}
+        />
+        <Kpi
+          tinted
+          icon={Target}
+          tone="purple"
+          label={sh.kpi.growth}
+          value={growth === null ? "—" : `${growth > 0 ? "+" : ""}${Math.max(-100, Math.min(300, growth))}%`}
+          caption={growth === null ? sh.kpi.growthNone : m.vsPrevious}
+          source={m.kpi.pagesSource}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Panel
-          title={`${m.trend} · ${m.trendNote(weekly)}`}
-          className="xl:col-span-2"
-          aside={<Legend items={[{ label: m.linePages, className: "bg-orange-500" }, { label: m.lineStudents, className: "bg-blue-600" }]} />}
-        >
+        <Panel title={sh.shelves} aside={<BookOpen className="h-5 w-5 text-violet-500" />}>
+          {shelfRows.length === 0 ? (
+            <p className="py-10 text-center text-sm text-gray-500">{m.noActivity}</p>
+          ) : (
+            <ul className="space-y-4">
+              {shelfRows.map((row, index) => {
+                const share = shelfTotal === 0 ? 0 : Math.round((row.pages / shelfTotal) * 100);
+                const widest = shelfRows[0]?.pages ?? 1;
+                const bars = ["from-emerald-500 to-emerald-400", "from-blue-600 to-sky-400", "from-orange-500 to-amber-400", "from-violet-600 to-fuchsia-400", "from-teal-500 to-cyan-400"];
+                return (
+                  <li key={row.genre} className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
+                    <span className="w-28 text-sm font-semibold text-gray-700">{all.siraj.shelf[row.genre].replace("رف ", "")}</span>
+                    <div className="h-3 overflow-hidden rounded-full bg-gray-100">
+                      <div className={`h-full rounded-full bg-gradient-to-l ${bars[index % bars.length]}`} style={{ width: `${(row.pages / Math.max(1, widest)) * 100}%` }} />
+                    </div>
+                    <span className="w-10 text-end text-sm font-bold text-gray-800">{share}%</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+        <Panel title={`${m.trend} · ${m.trendNote(length > 7)}`} aside={<Legend items={[{ label: m.linePages, className: "bg-violet-600" }]} />}>
           {now.length === 0 ? (
             <p className="py-10 text-center text-sm text-gray-500">{m.noActivity}</p>
           ) : (
             <LineChart
-              height={300}
-              width={820}
+              height={320}
+              width={440}
+              valueLabels
               labels={buckets.map((bucket) => shortDay(bucket.from))}
-              series={[
-                { label: m.linePages, values: buckets.map((bucket) => bucket.pages), color: "#f97316" },
-                { label: m.lineStudents, values: buckets.map((bucket) => bucket.students), color: "#2563eb" },
-              ]}
+              series={[{ label: m.linePages, values: buckets.map((bucket) => bucket.pages), color: "#7c3aed" }]}
             />
           )}
         </Panel>
-        <Panel title={d.byAssignment} aside={<Legend items={legend} />}>
-          {ctx.stats.perAssignment.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">{d.noAssignments}</p>
-          ) : (
-            <ul className="space-y-5">
-              {ctx.stats.perAssignment.map((row) => (
-                <li key={row.id} className="space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                    <span className="font-semibold text-gray-800">{row.title}</span>
-                    <span className="text-xs text-gray-500">{d.doneOf(row.summary.completed, row.summary.total)}</span>
-                  </div>
-                  <StackedBar
-                    segments={[
-                      { value: row.summary.completed, label: legend[0]!.label, className: legend[0]!.className },
-                      { value: row.summary.reading, label: legend[1]!.label, className: legend[1]!.className },
-                      { value: row.summary.notStarted, label: legend[2]!.label, className: legend[2]!.className },
-                    ]}
-                  />
-                  {row.dueOn ? <p className="text-xs text-gray-400">{all.siraj.assignments.due(row.dueOn)}</p> : null}
-                </li>
-              ))}
-            </ul>
-          )}
+        <Panel title={m.regularity} aside={<Source text={m.regularityNote} />}>
+          <Donut
+            center={ids.length}
+            centerNote={sh.studentsWord}
+            slices={[
+              { label: m.regularityBands.regular, value: bands.regular, color: "#7c3aed" },
+              { label: m.regularityBands.some, value: bands.some, color: "#22c55e" },
+              { label: m.regularityBands.once, value: bands.once, color: "#3b82f6" },
+              { label: m.regularityBands.none, value: bands.none, color: "#f59e0b" },
+            ]}
+          />
         </Panel>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.35fr_1fr_1fr]">
-        <Panel
-          title={sh.followUp}
-          aside={follow.length > 0 ? <Pill tone="orange">{sh.followUpCount(follow.length)}</Pill> : null}
-        >
+        <Panel title={sh.followUp} aside={follow.length > 0 ? <Pill tone="orange">{sh.followUpCount(follow.length)}</Pill> : null}>
           {follow.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-500">{sh.followUpNone}</p>
           ) : (
             <table className="w-full text-sm">
-              <thead className="bg-gradient-to-l from-orange-50 to-blue-50 text-xs text-gray-500">
+              <thead className="bg-gradient-to-l from-violet-50 to-blue-50 text-xs text-gray-500">
                 <tr>
                   <th className="rounded-s-xl px-3 py-2 text-start font-semibold">{sh.followUpHead.student}</th>
                   <th className="rounded-e-xl px-3 py-2 text-start font-semibold">{sh.followUpHead.reason}</th>
@@ -216,17 +231,17 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
             <p className="py-6 text-center text-sm text-gray-500">{sh.noInsights}</p>
           ) : (
             <ul className="space-y-3">
-              {list.slice(0, 5).map((item, index) => (
+              {list.slice(0, 4).map((item, index) => (
                 <InsightRow key={index} item={item} />
               ))}
             </ul>
           )}
         </Panel>
-        <Panel title={sh.recommendations} aside={<ListChecks className="h-5 w-5 text-violet-500" />}>
+        <Panel title={sh.recommendations} aside={<Target className="h-5 w-5 text-violet-500" />}>
           <ul className="space-y-3">
             {recommendations(list).map((key) => (
               <li key={key} className="flex items-start gap-3 rounded-2xl bg-gradient-to-l from-violet-50 to-blue-50 px-4 py-3 text-sm leading-relaxed text-gray-700">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" />
+                <ListChecks className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" />
                 {sh.recommend[key]}
               </li>
             ))}
@@ -234,17 +249,34 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
         </Panel>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 rounded-3xl border-2 border-dashed border-violet-200 bg-violet-50/40 px-6 py-5">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-500 shadow-sm">
-          <Lock className="h-6 w-6" />
-        </span>
-        <div className="flex-1">
-          <p className="flex items-center gap-2 font-bold text-gray-800">
-            <BarChart3 className="h-4 w-4 text-violet-500" />
-            {sh.skills.title}
-            <Pill tone="gray">{sh.skills.soon}</Pill>
-          </p>
-          <p className="mt-1 text-sm text-gray-600">{sh.skills.body}</p>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_1.4fr]">
+        <Panel title={d.byAssignment}>
+          {ctx.stats.pairs === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{d.noAssignments}</p>
+          ) : (
+            <Donut
+              center={`${ctx.stats.completion ?? 0}%`}
+              centerNote={m.kpi.completion}
+              slices={[
+                { label: status.completed, value: totals.done, color: "#22c55e" },
+                { label: status.reading, value: totals.reading, color: "#f59e0b" },
+                { label: status.not_started, value: totals.none, color: "#cbd5e1" },
+              ]}
+            />
+          )}
+        </Panel>
+        <div className="flex flex-wrap items-center gap-4 rounded-3xl border-2 border-dashed border-violet-200 bg-violet-50/40 px-6 py-5">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-500 shadow-sm">
+            <Lock className="h-6 w-6" />
+          </span>
+          <div className="flex-1">
+            <p className="flex items-center gap-2 font-bold text-gray-800">
+              <BarChart3 className="h-4 w-4 text-violet-500" />
+              {sh.skills.title}
+              <Pill tone="gray">{sh.skills.soon}</Pill>
+            </p>
+            <p className="mt-1 text-sm text-gray-600">{sh.skills.body}</p>
+          </div>
         </div>
       </div>
     </div>

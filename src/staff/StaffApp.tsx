@@ -68,7 +68,7 @@ import { useMessages } from "@/lib/messages";
 import type { Period } from "@/lib/analytics";
 import { byStudent, inRange, periodRange } from "@/lib/analytics";
 import { AcalaTab, HomeView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
-import { SkylineBanner } from "@/components/Banner";
+import { GlowingLantern, StarPattern } from "@/components/Banner";
 import type { ReportContext } from "./Reports";
 import {
   Card,
@@ -163,14 +163,16 @@ function Shell({
   return (
     <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
       <div className="min-w-0 flex-1 space-y-6">
-        <section className="relative overflow-hidden rounded-3xl border border-orange-100 bg-gradient-to-l from-white via-orange-50/60 to-blue-50/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-l from-white via-violet-50/50 to-orange-50/60 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+          <StarPattern className="absolute inset-0 h-full w-full" color="#7c3aed" opacity={0.14} />
           <div
-            className="absolute bottom-0 end-0 hidden h-full w-[58%] md:block"
-            style={{ maskImage: "linear-gradient(to right, black 55%, transparent)", WebkitMaskImage: "linear-gradient(to right, black 55%, transparent)" }}
-          >
-            <SkylineBanner className="h-full w-full opacity-75" />
+            className="absolute inset-y-0 end-0 w-2/3"
+            style={{ background: "radial-gradient(ellipse at 12% 50%, rgba(251,191,36,0.18), transparent 60%)" }}
+          />
+          <div className="absolute inset-y-0 end-12 hidden items-center md:flex">
+            <GlowingLantern />
           </div>
-          <div className="relative flex min-h-[160px] flex-col justify-center gap-2 px-7 py-6 md:w-[45%]">
+          <div className="relative flex min-h-[180px] flex-col justify-center gap-2 px-8 py-6 md:w-[60%]">
             <p className="text-sm font-medium text-gray-500">
               {m.hello(fullName)} · <span className="text-orange-600">{m.roles[role]}</span>
             </p>
@@ -247,7 +249,10 @@ function Shell({
             </button>
           ))}
         </nav>
-        <SkylineBanner className="mt-auto hidden h-32 w-full opacity-30 lg:block" />
+        <div className="relative mt-auto hidden h-40 overflow-hidden rounded-2xl lg:block">
+          <StarPattern className="absolute inset-0 h-full w-full" color="#ffffff" opacity={0.16} />
+          <img src="/lantern.png" alt="" className="absolute bottom-3 left-1/2 h-24 w-20 -translate-x-1/2 object-contain opacity-80" />
+        </div>
       </aside>
     </div>
   );

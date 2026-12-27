@@ -60,3 +60,37 @@ export function SkylineBanner({ className = "" }: { className?: string }) {
     </svg>
   );
 }
+
+/** An eight-pointed-star lattice (a classic Arabic geometric pattern), tiled and faint. */
+export function StarPattern({ className = "", color = "#7c3aed", opacity = 0.12 }: { className?: string; color?: string; opacity?: number }) {
+  const id = `star-${color.replace("#", "")}`;
+  return (
+    <svg className={className} aria-hidden="true">
+      <defs>
+        <pattern id={id} width="56" height="56" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke={color} strokeWidth="1.2" opacity={opacity}>
+            {/* eight-pointed star: two squares, one turned 45° */}
+            <rect x="16" y="16" width="24" height="24" />
+            <rect x="16" y="16" width="24" height="24" transform="rotate(45 28 28)" />
+            <circle cx="28" cy="28" r="5" />
+            {/* links to the neighbouring stars */}
+            <path d="M28 0 V11 M28 45 V56 M0 28 H11 M45 28 H56" />
+            <path d="M0 0 L8 8 M56 0 L48 8 M0 56 L8 48 M56 56 L48 48" />
+          </g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/** Siraj's lantern with a soft, slowly breathing glow. */
+export function GlowingLantern({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative flex items-center justify-center ${className}`} aria-hidden="true">
+      <span className="absolute h-40 w-40 animate-pulse rounded-full bg-amber-300/40 blur-3xl" />
+      <span className="absolute h-24 w-24 rounded-full bg-orange-400/30 blur-2xl" />
+      <img src="/lantern.png" alt="" className="relative h-36 w-28 object-contain drop-shadow-[0_10px_25px_rgba(234,88,12,0.35)]" />
+    </div>
+  );
+}

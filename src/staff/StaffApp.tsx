@@ -332,7 +332,7 @@ function ProgressTab({
                 <td className="px-4 py-3">
                   {live.length === 0
                     ? m.none
-                    : `${assigned.filter((p) => readingStatus(p) === "completed").length} / ${live.length}`}
+                    : m.outOf(assigned.filter((p) => readingStatus(p) === "completed").length, live.length)}
                 </td>
                 <td className="px-4 py-3">
                   {m.freeCount(mine.filter((row) => row.progress.completedAt).length, mine.length)}

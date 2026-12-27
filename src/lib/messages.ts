@@ -249,6 +249,7 @@ export const ar = {
       waiting: "لم يدخل بعد",
       active: "مفعّل",
       empty: "لا طلاب في هذا الصف بعد.",
+      outOf: (done: number, all: number) => `${done} من ${all}`,
       freeCount: (done: number, all: number) => (all === 0 ? "—" : `أكمل ${done} من ${all}`),
       reset: "كلمة مرور جديدة",
       resetConfirm: (name: string) => `إنشاء كلمة مرور مؤقتة جديدة لـ ${name}؟ لن تعمل كلمته الحالية بعدها.`,

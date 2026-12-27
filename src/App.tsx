@@ -1,136 +1,125 @@
-import { Authenticated, Unauthenticated, useQuery } from "convex/react";
-import { api } from "../convex/_generated/api";
-import { SignInForm } from "./SignInForm";
-import { SignOutButton } from "./SignOutButton";
-import { Toaster } from "sonner";
-import { BookLibrary } from "./components/BookLibrary";
-import { BookManagement } from "./components/BookManagement";
-import { Hero } from "./components/Hero";
-import { Features } from "./components/Features";
-import { Stats } from "./components/Stats";
-import { Achievements } from "./components/Achievements";
-import { Footer } from "./components/Footer";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LogOut } from "lucide-react";
+import { useEffect, useState } from "react";
 import { AboutUs } from "./components/AboutUs";
+import { Features } from "./components/Features";
+import { Footer } from "./components/Footer";
+import { Hero } from "./components/Hero";
 import { Logo } from "./components/Logo";
-import { SeedBooksButton } from "./components/SeedBooksButton";
-import { useState } from "react";
+import { SignIn } from "./components/SignIn";
+import { Card, Spinner, gradientText, primaryButton } from "./components/ui";
+import { signOut } from "./lib/actions";
+import { sessionQueryOptions } from "./lib/data";
+import type { Session } from "./lib/domain";
+import { useMessages } from "./lib/messages";
+import { supabase } from "./lib/supabase";
+import { StaffApp } from "./staff/StaffApp";
+import { StudentApp } from "./student/StudentApp";
 
 export default function App() {
-  const loggedInUser = useQuery(api.auth.loggedInUser);
-  const [currentPage, setCurrentPage] = useState<"home" | "about" | "manage">("home");
+  const m = useMessages();
+  const queryClient = useQueryClient();
+  const session = useQuery(sessionQueryOptions);
+  const [page, setPage] = useState<"home" | "about">("home");
+
+  // A sign-in, sign-out or password change elsewhere (another tab included) reads the session again;
+  // signing out also forgets everything read under the previous person.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") queryClient.clear();
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        void queryClient.invalidateQueries({ queryKey: ["session"] });
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, [queryClient]);
+
+  const signedIn: Session | null = session.data ?? null;
+  const name =
+    signedIn?.kind === "student" ? (signedIn.student?.displayName ?? "") : signedIn?.kind === "staff" ? signedIn.fullName || (signedIn.email ?? "") : "";
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-orange-50 via-white to-blue-50" dir="rtl" lang="ar">
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-lg border-b border-orange-100 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <div className="flex items-center gap-3">
-              <button onClick={() => setCurrentPage("home")} className="flex items-center gap-3 hover:opacity-80 transition-opacity group">
-                <Logo />
-                <div>
-                  <h1 className="text-2xl font-bold bg-gradient-to-l from-orange-600 to-blue-600 bg-clip-text text-transparent">
-                    سراج
-                  </h1>
-                  <p className="text-xs text-gray-600">نقرأ لنضيء العقول</p>
-                </div>
-              </button>
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-orange-50 via-white to-blue-50 font-siraj text-gray-900" dir="rtl" lang="ar">
+      <header className="sticky top-0 z-40 border-b border-orange-100 bg-white/90 shadow-sm backdrop-blur-lg">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <button type="button" onClick={() => setPage("home")} className="flex items-center gap-3 transition-opacity hover:opacity-80">
+            <Logo />
+            <div className="text-start">
+              <p className={`text-2xl font-bold ${gradientText}`}>{m.siraj.name}</p>
+              <p className="text-xs text-gray-600">{m.siraj.tagline}</p>
             </div>
-            
-            <div className="flex items-center gap-6">
-              <nav className="hidden md:flex items-center gap-6">
-                <button
-                  onClick={() => setCurrentPage("home")}
-                  className={`text-sm font-medium transition-colors ${
-                    currentPage === "home"
-                      ? "text-orange-600"
-                      : "text-gray-600 hover:text-orange-600"
-                  }`}
-                >
-                  الرئيسية
-                </button>
-                <button
-                  onClick={() => setCurrentPage("about")}
-                  className={`text-sm font-medium transition-colors ${
-                    currentPage === "about"
-                      ? "text-orange-600"
-                      : "text-gray-600 hover:text-orange-600"
-                  }`}
-                >
-                  من نحن
-                </button>
-                <Authenticated>
+          </button>
+          <div className="flex items-center gap-4">
+            {!signedIn ? (
+              <nav className="hidden items-center gap-6 md:flex">
+                {(["home", "about"] as const).map((key) => (
                   <button
-                    onClick={() => setCurrentPage("manage")}
-                    className={`text-sm font-medium transition-colors ${
-                      currentPage === "manage"
-                        ? "text-orange-600"
-                        : "text-gray-600 hover:text-orange-600"
-                    }`}
+                    key={key}
+                    type="button"
+                    onClick={() => setPage(key)}
+                    className={`text-sm font-medium transition-colors ${page === key ? "text-orange-600" : "text-gray-600 hover:text-orange-600"}`}
                   >
-                    إدارة الكتب
+                    {m.site[key]}
                   </button>
-                </Authenticated>
+                ))}
               </nav>
-              
-              {loggedInUser && (
-                <div className="hidden sm:flex items-center gap-2 px-4 py-2 bg-gradient-to-l from-orange-100 to-blue-100 rounded-full">
-                  <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-sm">
-                    {loggedInUser.name?.[0] || loggedInUser.email?.[0] || "م"}
+            ) : (
+              <>
+                {name ? (
+                  <div className="hidden items-center gap-2 rounded-full bg-gradient-to-l from-orange-100 to-blue-100 px-4 py-2 sm:flex">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-blue-500 text-sm font-bold text-white">
+                      {name.trim().charAt(0)}
+                    </span>
+                    <span className="text-sm font-medium text-gray-700">{name}</span>
                   </div>
-                  <span className="text-sm font-medium text-gray-700">
-                    {loggedInUser.name || loggedInUser.email}
-                  </span>
-                </div>
-              )}
-              <Authenticated>
-                <SignOutButton />
-              </Authenticated>
-            </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {m.site.signOut}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
 
       <main className="flex-1">
-        {currentPage === "about" ? (
+        {session.isPending ? (
+          <Spinner />
+        ) : session.isError ? (
+          <div className="mx-auto max-w-md px-4 py-16">
+            <Card className="space-y-4 text-center">
+              <p>{m.site.loadFailed}</p>
+              <button type="button" className={primaryButton} onClick={() => void session.refetch()}>
+                {m.site.retry}
+              </button>
+            </Card>
+          </div>
+        ) : signedIn?.kind === "student" ? (
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <StudentApp userId={signedIn.userId} student={signedIn.student} />
+          </div>
+        ) : signedIn?.kind === "staff" ? (
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <StaffApp userId={signedIn.userId} fullName={signedIn.fullName} memberships={signedIn.memberships} />
+          </div>
+        ) : page === "about" ? (
           <AboutUs />
-        ) : currentPage === "manage" ? (
-          <Authenticated>
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-              <div className="mb-6">
-                <SeedBooksButton />
-              </div>
-              <BookManagement />
-            </div>
-          </Authenticated>
         ) : (
           <>
-            <Authenticated>
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                <Stats />
-                <Achievements />
-                <BookLibrary />
-              </div>
-            </Authenticated>
-
-            <Unauthenticated>
-              <Hero />
-              <Features />
-              <div className="py-16 bg-gradient-to-b from-white to-orange-50">
-                <div className="max-w-md mx-auto px-4">
-                  <div className="text-center mb-8">
-                    <h2 className="text-3xl font-bold text-gray-900 mb-2">ابدأ رحلتك الآن</h2>
-                    <p className="text-gray-600">سجّل دخولك للوصول إلى المكتبة الرقمية</p>
-                  </div>
-                  <SignInForm />
-                </div>
-              </div>
-            </Unauthenticated>
+            <Hero />
+            <Features />
+            <div id="sign-in" className="bg-gradient-to-b from-white to-orange-50 py-16">
+              <SignIn onSignedIn={() => void queryClient.invalidateQueries({ queryKey: ["session"] })} />
+            </div>
           </>
         )}
       </main>
-
       <Footer />
-      <Toaster position="top-center" />
     </div>
   );
 }

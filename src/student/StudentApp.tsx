@@ -1,0 +1,613 @@
+/**
+ * Siraj for students: home statistics, «واجباتي», the library on shelves, and the reader.
+ */
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  BookMarked,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Feather,
+  Lightbulb,
+  Maximize2,
+  X,
+} from "lucide-react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { changeStudentPassword, saveFreeReading, saveReading } from "@/lib/actions";
+import {
+  studentHomeQueryOptions,
+  studentLibraryQueryOptions,
+  textPagesQueryOptions,
+} from "@/lib/data";
+import type { SirajGenre, SirajProgress, SirajText, StudentSession } from "@/lib/domain";
+import {
+  chapterAt,
+  isOverdue,
+  openingPage,
+  passwordProblem,
+  percentRead,
+  progressOf,
+  readingStatus,
+  shelves,
+  studentStats,
+  todayInDubai,
+} from "@/lib/siraj";
+import { useAction } from "@/lib/use-action";
+import { useMessages } from "@/lib/messages";
+import { Card, Spinner, SectionTitle, gradientText, primaryButton as primary, continueButton as cont } from "@/components/ui";
+import { Logo } from "@/components/Logo";
+
+/* ---------- Look ---------- */
+
+const COVER: Record<SirajGenre, { tint: string; icon: typeof BookOpen }> = {
+  story: { tint: "from-orange-400 to-orange-600", icon: BookOpen },
+  informational: { tint: "from-sky-400 to-blue-600", icon: Lightbulb },
+  poem: { tint: "from-violet-400 to-purple-600", icon: Feather },
+  book: { tint: "from-emerald-400 to-green-600", icon: BookMarked },
+  other: { tint: "from-slate-400 to-slate-600", icon: FileText },
+};
+
+const primaryButton = `w-full ${primary}`;
+const continueButton = `w-full ${cont}`;
+
+function SirajLantern({ className = "h-14 w-11" }: { className?: string }) {
+  return <Logo className={className} />;
+}
+
+/* ---------- Frame ---------- */
+
+export function StudentApp({ userId, student }: { userId: string; student: StudentSession | null }) {
+  const m = useMessages().siraj.student;
+  if (!student) {
+    return (
+      <Card>
+        <p className="text-gray-700">{m.noAccount}</p>
+      </Card>
+    );
+  }
+  if (student.mustChangePassword) return <FirstPassword userId={userId} />;
+  return (
+    <Suspense fallback={<Spinner />}>
+      <StudentHome student={student} />
+    </Suspense>
+  );
+}
+
+/* ---------- First sign-in ---------- */
+
+function FirstPassword({ userId }: { userId: string }) {
+  const m = useMessages().siraj.student.password;
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [touched, setTouched] = useState(false);
+  const save = useAction(changeStudentPassword, { invalidate: [["session"]] });
+  const problem = passwordProblem(password, confirm);
+  const input =
+    "w-full rounded-xl border-2 border-gray-200 bg-white px-4 py-3 text-start outline-none transition-all focus:border-orange-500 focus:ring-2 focus:ring-orange-200";
+
+  return (
+    <div className="mx-auto max-w-md py-8">
+      <div className="mb-8 text-center">
+        <SirajLantern className="mx-auto mb-4 h-24 w-20" />
+        <h1 className="mb-2 text-3xl font-bold">{m.title}</h1>
+        <p className="text-gray-600">{m.intro}</p>
+      </div>
+      <Card>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTouched(true);
+            if (!problem) save.mutate({ userId, password });
+          }}
+        >
+          <label className="block space-y-2">
+            <span className="text-sm font-medium text-gray-700">{m.password}</span>
+            <input
+              type="password"
+              dir="ltr"
+              autoComplete="new-password"
+              className={input}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-sm font-medium text-gray-700">{m.confirm}</span>
+            <input
+              type="password"
+              dir="ltr"
+              autoComplete="new-password"
+              className={input}
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+            />
+          </label>
+          {touched && problem ? (
+            <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{m.problems[problem]}</p>
+          ) : null}
+          <button type="submit" className={primaryButton} disabled={save.isPending}>
+            {m.submit}
+          </button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- Home: statistics, assignments, library ---------- */
+
+type Opened =
+  | { kind: "assignment"; assignmentId: string }
+  | { kind: "free"; text: SirajText };
+
+function StudentHome({ student }: { student: StudentSession }) {
+  const m = useMessages().siraj.student;
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
+  const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
+  const stats = studentStats(assignments, student.studentId, library.reading);
+
+  return (
+    <>
+      <h1 className="mb-8 text-2xl font-bold text-gray-800">{m.hello(student.displayName)} 👋</h1>
+      <Stats stats={stats} />
+      <StudentAssignments
+        student={student}
+        onOpen={(assignmentId) => setOpened({ kind: "assignment", assignmentId })}
+      />
+      <StudentLibrary student={student} onOpen={(text) => setOpened({ kind: "free", text })} />
+      {opened?.kind === "assignment" ? (
+        <Suspense fallback={<ReaderShell />}>
+          <AssignedReader
+            assignmentId={opened.assignmentId}
+            student={student}
+            onClose={() => setOpened(null)}
+          />
+        </Suspense>
+      ) : null}
+      {opened?.kind === "free" ? (
+        <Suspense fallback={<ReaderShell />}>
+          <FreeReader text={opened.text} student={student} onClose={() => setOpened(null)} />
+        </Suspense>
+      ) : null}
+      <span className="sr-only">{m.intro}</span>
+    </>
+  );
+}
+
+function Stats({ stats }: { stats: ReturnType<typeof studentStats> }) {
+  const m = useMessages().siraj.student.stats;
+  const cards = [
+    { label: m.completed, value: stats.completed, tint: "from-orange-500 to-orange-600", icon: CheckCircle2 },
+    { label: m.reading, value: stats.reading, tint: "from-blue-500 to-blue-600", icon: Clock },
+    { label: m.pages, value: stats.pages, tint: "from-green-500 to-green-600", icon: FileText },
+    { label: m.open, value: stats.open, tint: "from-purple-500 to-purple-600", icon: BookMarked },
+  ];
+  return (
+    <section className="mb-12">
+      <SectionTitle>{m.title}</SectionTitle>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map(({ label, value, tint, icon: Icon }) => (
+          <div
+            key={label}
+            className={`rounded-2xl bg-gradient-to-br ${tint} p-6 text-white shadow-xl transition-all hover:scale-105 hover:shadow-2xl`}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-sm font-medium text-white/85">{label}</span>
+              <Icon className="size-8 text-white/70" />
+            </div>
+            <div className="text-4xl font-bold">{value}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function StudentAssignments({
+  student,
+  onOpen,
+}: {
+  student: StudentSession;
+  onOpen: (assignmentId: string) => void;
+}) {
+  const all = useMessages().siraj;
+  const m = all.student;
+  const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
+  const live = assignments.filter((item) => item.archivedAt === null);
+  const today = todayInDubai();
+  return (
+    <section className="mb-12">
+      <SectionTitle>{m.tabs.assignments}</SectionTitle>
+      {live.length === 0 ? (
+        <Card className="text-center text-gray-600">{m.empty}</Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {live.map((assignment) => (
+            <BookCard
+              key={assignment.id}
+              text={assignment.text}
+              progress={progressOf(assignment, student.studentId)}
+              onOpen={() => onOpen(assignment.id)}
+              ribbon={
+                assignment.dueOn ? (
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      isOverdue(assignment.dueOn, today) ? "bg-red-500 text-white" : "bg-white/90 text-orange-600"
+                    }`}
+                  >
+                    {all.assignments.due(assignment.dueOn)}
+                  </span>
+                ) : null
+              }
+              note={assignment.note}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StudentLibrary({
+  student,
+  onOpen,
+}: {
+  student: StudentSession;
+  onOpen: (text: SirajText) => void;
+}) {
+  const all = useMessages().siraj;
+  const m = all.student;
+  const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
+  const shelfList = shelves(library.texts);
+  const [shelf, setShelf] = useState<SirajGenre | "all">("all");
+  const shown = shelf === "all" ? library.texts : library.texts.filter((text) => text.genre === shelf);
+  const pill = (active: boolean) =>
+    `rounded-full px-4 py-2 text-sm font-medium transition-all ${
+      active
+        ? "bg-gradient-to-l from-orange-600 to-orange-500 text-white shadow-md"
+        : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
+    }`;
+
+  return (
+    <section>
+      <SectionTitle>{m.libraryTitle}</SectionTitle>
+      <p className="-mt-4 mb-5 text-gray-600">
+        {m.libraryIntro}
+        {library.stages.length > 0
+          ? ` ${m.libraryStage(library.stages.map((stage) => all.stage[stage]).join("، "))}`
+          : ""}
+      </p>
+      {shelfList.length === 0 ? (
+        <Card className="text-center text-gray-600">{m.libraryEmpty}</Card>
+      ) : (
+        <>
+          <div className="mb-6 flex flex-wrap gap-2" role="tablist">
+            <button type="button" role="tab" aria-selected={shelf === "all"} className={pill(shelf === "all")} onClick={() => setShelf("all")}>
+              {m.all}
+            </button>
+            {shelfList.map((item) => (
+              <button
+                key={item.genre}
+                type="button"
+                role="tab"
+                aria-selected={shelf === item.genre}
+                className={pill(shelf === item.genre)}
+                onClick={() => setShelf(item.genre)}
+              >
+                {all.shelf[item.genre]}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {shown.map((text) => (
+              <BookCard
+                key={text.id}
+                text={text}
+                progress={library.reading.find((row) => row.textId === text.id)?.progress}
+                onOpen={() => onOpen(text)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function BookCover({ text, className = "h-56" }: { text: SirajText; className?: string }) {
+  const { tint, icon: Icon } = COVER[text.genre];
+  return (
+    <div className={`relative flex flex-col items-center justify-center gap-3 overflow-hidden bg-gradient-to-br ${tint} p-5 text-center text-white ${className}`}>
+      <span className="absolute -start-10 -top-10 size-40 rounded-full bg-white/10" aria-hidden="true" />
+      <span className="absolute -bottom-12 -end-8 size-36 rounded-full bg-white/10" aria-hidden="true" />
+      <Icon className="size-12 text-white/90 transition-transform duration-500 group-hover:scale-110" />
+      <p className="text-2xl leading-snug font-extrabold drop-shadow-sm">{text.title}</p>
+    </div>
+  );
+}
+
+function BookCard({
+  text,
+  progress,
+  onOpen,
+  ribbon,
+  note,
+}: {
+  text: SirajText;
+  progress: SirajProgress | undefined;
+  onOpen: () => void;
+  ribbon?: ReactNode;
+  note?: string | null;
+}) {
+  const all = useMessages().siraj;
+  const m = all.student;
+  const status = readingStatus(progress);
+  const percent = progress ? percentRead(progress, text.pageCount) : 0;
+  return (
+    <div className="group overflow-hidden rounded-2xl border-2 border-gray-100 bg-white shadow-lg transition-all duration-300 hover:-translate-y-2 hover:border-orange-200 hover:shadow-2xl">
+      <div className="relative">
+        <BookCover text={text} />
+        <span className="absolute start-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-orange-600 backdrop-blur-sm">
+          {all.stage[text.stage]}
+        </span>
+        {ribbon ? <span className="absolute end-3 top-3">{ribbon}</span> : null}
+        {progress ? (
+          <div className="absolute inset-x-0 bottom-0 h-2 bg-gray-200">
+            <div className="h-full bg-gradient-to-l from-orange-500 to-blue-500 transition-all duration-500" style={{ width: `${percent}%` }} />
+          </div>
+        ) : null}
+      </div>
+      <div className="p-5">
+        <span className="mb-2 inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+          {all.genre[text.genre]}
+        </span>
+        <h3 className="mb-2 line-clamp-2 text-lg font-bold text-gray-900 transition-colors group-hover:text-orange-600">
+          {text.title}
+        </h3>
+        {text.summary ? <p className="mb-1 line-clamp-2 text-sm text-gray-600">{text.summary}</p> : null}
+        <p className="mb-4 text-xs text-gray-500">{all.pages(text.pageCount)}</p>
+        {note ? <p className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-800">{note}</p> : null}
+        {status === "not_started" ? (
+          <button type="button" className={primaryButton} onClick={onOpen}>
+            {m.open}
+          </button>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-gray-600">{m.progressLabel}</span>
+              <span className="font-bold text-orange-600">{percent}%</span>
+            </div>
+            <button type="button" className={continueButton} onClick={onOpen}>
+              {status === "reading" ? m.continue : m.again}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Reader ---------- */
+
+function AssignedReader({
+  assignmentId,
+  student,
+  onClose,
+}: {
+  assignmentId: string;
+  student: StudentSession;
+  onClose: () => void;
+}) {
+  const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
+  const assignment = assignments.find((item) => item.id === assignmentId);
+  if (!assignment) return <ReaderShell onClose={onClose} />;
+  return (
+    <Reader
+      text={assignment.text}
+      progress={progressOf(assignment, student.studentId)}
+      onClose={onClose}
+      refresh={["siraj-student", student.workspaceId]}
+      save={(page, started) =>
+        saveReading({
+          workspaceId: student.workspaceId,
+          assignmentId: assignment.id,
+          studentId: student.studentId,
+          page,
+          started,
+        })
+      }
+    />
+  );
+}
+
+function FreeReader({
+  text,
+  student,
+  onClose,
+}: {
+  text: SirajText;
+  student: StudentSession;
+  onClose: () => void;
+}) {
+  const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
+  return (
+    <Reader
+      text={text}
+      progress={library.reading.find((row) => row.textId === text.id)?.progress}
+      onClose={onClose}
+      refresh={["siraj-student-library", student.studentId]}
+      save={(page, started) =>
+        saveFreeReading({
+          workspaceId: student.workspaceId,
+          textId: text.id,
+          studentId: student.studentId,
+          page,
+          started,
+        })
+      }
+    />
+  );
+}
+
+/** The dark full-screen frame of the reader; also its loading state. */
+function ReaderShell({ onClose, children }: { onClose?: () => void; children?: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-gray-900 to-black font-siraj" dir="rtl">
+      {children ?? (
+        <div className="flex flex-1 items-center justify-center">
+          {onClose ? (
+            <button type="button" onClick={onClose} className="rounded-xl bg-orange-600 px-6 py-3 text-white">
+              <X className="size-5" />
+            </button>
+          ) : (
+            <div className="size-12 animate-spin rounded-full border-4 border-orange-500 border-t-transparent" />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Reader({
+  text,
+  progress,
+  onClose,
+  refresh,
+  save,
+}: {
+  text: SirajText;
+  progress: SirajProgress | undefined;
+  onClose: () => void;
+  refresh: readonly unknown[];
+  save: (page: number, started: boolean) => Promise<void>;
+}) {
+  const all = useMessages().siraj;
+  const m = all.student.reader;
+  const queryClient = useQueryClient();
+  const { data: pages } = useSuspenseQuery(textPagesQueryOptions(text.id));
+  const total = pages.length;
+  const [page, setPage] = useState(() => openingPage(progress, total));
+  const started = useRef(progress !== undefined);
+  const [finished, setFinished] = useState(false);
+
+  const record = useAction((input: { page: number; started: boolean }) => save(input.page, input.started), {
+    onSuccess: () => {
+      started.current = true;
+      void queryClient.invalidateQueries({ queryKey: [...refresh] });
+    },
+  });
+
+  // Each page the student opens is recorded, so the teacher sees where they reached.
+  useEffect(() => {
+    if (total === 0) return;
+    record.mutate({ page, started: started.current });
+    if (page === total) setFinished(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+
+  const current = pages.find((item) => item.ordinal === page);
+  const chapter = chapterAt(pages, page);
+  const percent = total ? Math.round((page / total) * 100) : 0;
+  const round =
+    "flex size-10 items-center justify-center rounded-full bg-gray-800 text-white transition-colors hover:bg-gray-700";
+
+  return (
+    <ReaderShell>
+      <div className="border-b border-gray-700 bg-black/50 px-4 py-4 backdrop-blur-lg sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={onClose} className={round} aria-label={m.close}>
+              <X className="size-6" />
+            </button>
+            <div>
+              <h2 className="text-lg font-bold text-white">{text.title}</h2>
+              <p className="text-sm text-gray-400">{chapter ?? all.genre[text.genre]}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden rounded-full bg-gray-800 px-4 py-2 text-sm font-medium text-white md:inline">
+              {m.page(page, total)}
+            </span>
+            <button
+              type="button"
+              className={round}
+              aria-label={m.fullscreen}
+              onClick={() =>
+                document.fullscreenElement
+                  ? void document.exitFullscreen()
+                  : void document.documentElement.requestFullscreen()
+              }
+            >
+              <Maximize2 className="size-5" />
+            </button>
+          </div>
+        </div>
+        <div className="mx-auto mt-4 flex max-w-7xl items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-700">
+            <div className="h-full bg-gradient-to-l from-orange-500 to-blue-500 transition-all duration-500" style={{ width: `${percent}%` }} />
+          </div>
+          <span className="min-w-12 text-start text-sm font-medium text-white" dir="ltr">
+            {percent}%
+          </span>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+          <article className="relative min-h-[60vh] rounded-3xl bg-gradient-to-br from-orange-50 to-blue-50 p-8 shadow-2xl sm:p-12">
+            <span className="absolute end-6 top-6 text-sm font-medium text-gray-400">{page}</span>
+            {current?.heading ? (
+              <h3 className={`mb-6 text-2xl font-bold ${gradientText}`}>{current.heading}</h3>
+            ) : null}
+            <p
+              className={`text-xl leading-loose whitespace-pre-wrap text-gray-800 sm:text-2xl sm:leading-loose ${
+                text.genre === "poem" ? "text-center font-medium" : ""
+              }`}
+            >
+              {current?.body ?? ""}
+            </p>
+            {finished ? (
+              <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
+                {m.doneBook}
+              </p>
+            ) : null}
+          </article>
+        </div>
+      </div>
+
+      <div className="border-t border-gray-700 bg-black/50 px-4 py-4 backdrop-blur-lg">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+            className="rounded-xl bg-gray-800 px-6 py-3 font-semibold text-white transition-colors hover:bg-gray-700 disabled:opacity-40"
+          >
+            {m.previous}
+          </button>
+          {page < total ? (
+            <button
+              type="button"
+              onClick={() => setPage((value) => Math.min(total, value + 1))}
+              className="rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-8 py-3 font-semibold text-white transition-all hover:scale-105 hover:shadow-lg"
+            >
+              {m.next}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl bg-gradient-to-l from-orange-500 to-blue-500 px-8 py-3 font-semibold text-white transition-all hover:scale-105 hover:shadow-lg"
+            >
+              {m.finish}
+            </button>
+          )}
+        </div>
+      </div>
+    </ReaderShell>
+  );
+}

@@ -1,0 +1,798 @@
+/**
+ * Siraj for staff. Who does what (owner decision, 27 Dec 2026):
+ * - the platform administrator (the subscription's admin) uploads the school's Excel list and creates
+ *   the students' accounts;
+ * - the school's leadership and the teachers see the students' progress and the statistics;
+ * - the class teacher assigns texts and follows who read them.
+ * The database enforces each of these again; the interface only offers what the role may do.
+ */
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  BookOpenCheck,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  KeyRound,
+  Printer,
+  Upload,
+  Users,
+} from "lucide-react";
+import { Suspense, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import {
+  archiveAssignment,
+  assignText,
+  createStudentAccounts,
+  deleteAssignment,
+  resetStudentPassword,
+} from "@/lib/actions";
+import {
+  classFreeReadingQueryOptions,
+  classesQueryOptions,
+  rosterQueryOptions,
+  sirajClassQueryOptions,
+  sirajLibraryQueryOptions,
+  studentAccountsQueryOptions,
+} from "@/lib/data";
+import type {
+  ClassRoster,
+  ClassSummary,
+  Membership,
+  SirajAssignment,
+  SirajText,
+  StudentCredential,
+} from "@/lib/domain";
+import type { ListPlan, ListProblem } from "@/lib/siraj";
+import {
+  classSummary,
+  isOverdue,
+  percentRead,
+  planAccounts,
+  progressOf,
+  readStudentList,
+  readingStatus,
+  shelves,
+  todayInDubai,
+} from "@/lib/siraj";
+import { useAction } from "@/lib/use-action";
+import { useMessages } from "@/lib/messages";
+import {
+  Card,
+  Modal,
+  Pill,
+  SectionTitle,
+  Spinner,
+  inputClass,
+  primaryButton,
+  quietButton,
+} from "@/components/ui";
+
+type Role = "admin" | "school_lead" | "teacher";
+
+function roleOf(membership: Membership): Role {
+  if (membership.isAdmin) return "admin";
+  return membership.schoolRoles.some((row) => row.role === "school_lead") ? "school_lead" : "teacher";
+}
+
+export function StaffApp({
+  userId,
+  fullName,
+  memberships,
+}: {
+  userId: string;
+  fullName: string;
+  memberships: Membership[];
+}) {
+  const m = useMessages().staff;
+  const [workspaceId, setWorkspaceId] = useState(memberships[0]?.workspaceId ?? "");
+  const [klass, setKlass] = useState<ClassSummary | null>(null);
+  const membership = memberships.find((item) => item.workspaceId === workspaceId);
+
+  if (!membership) {
+    return (
+      <Card>
+        <p className="text-gray-700">{m.noWorkspace}</p>
+      </Card>
+    );
+  }
+  const role = roleOf(membership);
+
+  return (
+    <>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">{m.hello(fullName)} 👋</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Pill tone="orange">{m.roles[role]}</Pill>
+            {memberships.length === 1 ? <Pill tone="gray">{membership.workspaceName}</Pill> : null}
+          </div>
+        </div>
+        {memberships.length > 1 ? (
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-gray-600">{m.workspace}</span>
+            <select
+              className="rounded-xl border-2 border-gray-200 bg-white px-4 py-2"
+              value={workspaceId}
+              onChange={(event) => {
+                setWorkspaceId(event.target.value);
+                setKlass(null);
+              }}
+            >
+              {memberships.map((item) => (
+                <option key={item.workspaceId} value={item.workspaceId}>
+                  {item.workspaceName}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      <Suspense fallback={<Spinner />}>
+        {klass ? (
+          <ClassView
+            klass={klass}
+            role={role}
+            userId={userId}
+            onBack={() => setKlass(null)}
+          />
+        ) : (
+          <ClassList workspaceId={workspaceId} userId={userId} role={role} onOpen={setKlass} />
+        )}
+      </Suspense>
+    </>
+  );
+}
+
+/* ---------- Classes ---------- */
+
+function ClassList({
+  workspaceId,
+  userId,
+  role,
+  onOpen,
+}: {
+  workspaceId: string;
+  userId: string;
+  role: Role;
+  onOpen: (klass: ClassSummary) => void;
+}) {
+  const m = useMessages().staff;
+  const { data: classes } = useSuspenseQuery(classesQueryOptions(workspaceId, userId));
+  return (
+    <section>
+      <SectionTitle>{role === "teacher" ? m.myClasses : m.classesTitle}</SectionTitle>
+      {classes.length === 0 ? (
+        <Card className="text-center text-gray-600">{m.noClasses}</Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {classes.map((klass) => (
+            <button
+              key={klass.id}
+              type="button"
+              onClick={() => onOpen(klass)}
+              className="group overflow-hidden rounded-2xl border-2 border-gray-100 bg-white text-start shadow-lg transition-all duration-300 hover:-translate-y-1 hover:border-orange-200 hover:shadow-2xl"
+            >
+              <div className="flex h-28 items-center justify-center bg-gradient-to-br from-orange-400 to-blue-500 text-white">
+                <Users className="h-12 w-12 opacity-90" />
+              </div>
+              <div className="space-y-2 p-5">
+                <h3 className="text-xl font-bold group-hover:text-orange-600">{klass.name}</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
+                  {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
+                  {klass.teaches ? <Pill tone="green">{m.youTeach}</Pill> : null}
+                </div>
+                <span className="flex items-center gap-1 pt-2 text-sm font-semibold text-orange-600">
+                  {m.openClass}
+                  <ChevronLeft className="h-4 w-4" />
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+type Tab = "progress" | "assignments" | "accounts";
+
+function ClassView({
+  klass,
+  role,
+  userId,
+  onBack,
+}: {
+  klass: ClassSummary;
+  role: Role;
+  userId: string;
+  onBack: () => void;
+}) {
+  const m = useMessages().staff;
+  const [tab, setTab] = useState<Tab>("progress");
+  const { data: roster } = useSuspenseQuery(rosterQueryOptions(klass));
+  const ids = roster.students.map((student) => student.id);
+  const { data: assignments } = useSuspenseQuery(sirajClassQueryOptions(klass.workspaceId, klass.id));
+  const { data: accounts } = useSuspenseQuery(studentAccountsQueryOptions(klass.workspaceId, ids));
+  const teaches = roster.teachers.includes(userId);
+  const tabs: Tab[] = role === "admin" ? ["progress", "assignments", "accounts"] : ["progress", "assignments"];
+
+  const live = assignments.filter((item) => item.archivedAt === null);
+  const done = live.reduce((sum, item) => sum + classSummary(item, ids).completed, 0);
+  const slots = live.length * ids.length;
+  const cards = [
+    { label: m.stats.students, value: String(ids.length), tint: "from-orange-500 to-orange-600" },
+    { label: m.stats.accounts, value: String(accounts.filter((row) => !row.disabledAt).length), tint: "from-blue-500 to-blue-600" },
+    { label: m.stats.assignments, value: String(live.length), tint: "from-green-500 to-green-600" },
+    { label: m.stats.completion, value: slots === 0 ? "—" : `${Math.round((done / slots) * 100)}%`, tint: "from-purple-500 to-purple-600" },
+  ];
+
+  return (
+    <div>
+      <button type="button" onClick={onBack} className="mb-4 flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-orange-600">
+        <ChevronRight className="h-4 w-4" />
+        {m.back}
+      </button>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <h2 className="text-3xl font-bold">{klass.name}</h2>
+        {klass.gradeLabel ? <Pill>{klass.gradeLabel}</Pill> : null}
+        {klass.schoolName ? <Pill tone="gray">{klass.schoolName}</Pill> : null}
+      </div>
+      <div className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {cards.map((card) => (
+          <div key={card.label} className={`rounded-2xl bg-gradient-to-br ${card.tint} p-5 text-white shadow-xl`}>
+            <p className="text-sm text-white/85">{card.label}</p>
+            <p className="mt-1 text-4xl font-bold">{card.value}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist">
+        {tabs.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
+              tab === key
+                ? "bg-gradient-to-l from-orange-600 to-orange-500 text-white shadow-md"
+                : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
+            }`}
+          >
+            {m.tabs[key]}
+          </button>
+        ))}
+      </div>
+      {tab === "progress" ? (
+        <ProgressTab roster={roster} assignments={assignments} accounts={accounts} canReset={role === "admin" || teaches} />
+      ) : null}
+      {tab === "assignments" ? (
+        <AssignmentsTab roster={roster} assignments={assignments} teaches={teaches} userId={userId} />
+      ) : null}
+      {tab === "accounts" && role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null}
+    </div>
+  );
+}
+
+/* ---------- Progress ---------- */
+
+function ProgressTab({
+  roster,
+  assignments,
+  accounts,
+  canReset,
+}: {
+  roster: ClassRoster;
+  assignments: SirajAssignment[];
+  accounts: { studentId: string; mustChangePassword: boolean; disabledAt: string | null }[];
+  canReset: boolean;
+}) {
+  const m = useMessages().staff.progress;
+  const ids = roster.students.map((student) => student.id);
+  const { data: free } = useQuery(classFreeReadingQueryOptions(roster.klass.workspaceId, ids));
+  const [issued, setIssued] = useState<StudentCredential[] | null>(null);
+  const reset = useAction(resetStudentPassword, { onSuccess: (result) => setIssued(result.accounts) });
+  const live = assignments.filter((item) => item.archivedAt === null);
+
+  if (roster.students.length === 0) return <Card className="text-center text-gray-600">{m.empty}</Card>;
+
+  return (
+    <Card className="overflow-x-auto p-0">
+      <table className="w-full min-w-[720px] text-sm">
+        <thead className="bg-gradient-to-l from-orange-50 to-blue-50 text-gray-600">
+          <tr>
+            {[m.student, m.account, m.assigned, m.free, m.pages, m.last, ""].map((title, index) => (
+              <th key={index} className="px-4 py-3 text-start font-semibold">
+                {title}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {roster.students.map((student) => {
+            const account = accounts.find((row) => row.studentId === student.id);
+            const assigned = live.map((item) => progressOf(item, student.id));
+            const mine = (free ?? []).filter((row) => row.progress.studentId === student.id);
+            const all = [...assigned.flatMap((p) => (p ? [p] : [])), ...mine.map((row) => row.progress)];
+            const last = all.map((p) => p.lastReadAt).sort().at(-1);
+            return (
+              <tr key={student.id} className="hover:bg-orange-50/40">
+                <td className="px-4 py-3 font-medium">{student.displayName}</td>
+                <td className="px-4 py-3">
+                  {!account ? (
+                    <Pill tone="gray">{m.noAccount}</Pill>
+                  ) : account.mustChangePassword ? (
+                    <Pill tone="orange">{m.waiting}</Pill>
+                  ) : (
+                    <Pill tone="green">{m.active}</Pill>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  {live.length === 0
+                    ? m.none
+                    : `${assigned.filter((p) => readingStatus(p) === "completed").length} / ${live.length}`}
+                </td>
+                <td className="px-4 py-3">
+                  {m.freeCount(mine.filter((row) => row.progress.completedAt).length, mine.length)}
+                </td>
+                <td className="px-4 py-3">{all.reduce((sum, p) => sum + p.furthestPage, 0)}</td>
+                <td className="px-4 py-3 text-gray-500">{last ? last.slice(0, 10) : m.none}</td>
+                <td className="px-4 py-3 text-end">
+                  {canReset && account ? (
+                    <button
+                      type="button"
+                      className={quietButton}
+                      disabled={reset.isPending}
+                      onClick={() => {
+                        if (window.confirm(m.resetConfirm(student.displayName))) reset.mutate({ studentId: student.id });
+                      }}
+                    >
+                      <KeyRound className="ms-0 me-1 inline h-4 w-4" />
+                      {m.reset}
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {issued ? <CredentialsModal credentials={issued} onClose={() => setIssued(null)} /> : null}
+    </Card>
+  );
+}
+
+/* ---------- Assignments ---------- */
+
+function AssignmentsTab({
+  roster,
+  assignments,
+  teaches,
+  userId,
+}: {
+  roster: ClassRoster;
+  assignments: SirajAssignment[];
+  teaches: boolean;
+  userId: string;
+}) {
+  const all = useMessages();
+  const m = all.siraj.assignments;
+  const s = all.staff.assign;
+  const [assigning, setAssigning] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const ids = roster.students.map((student) => student.id);
+  const today = todayInDubai();
+  const key = [["siraj-class", roster.klass.workspaceId, roster.klass.id]] as const;
+  const archive = useAction(archiveAssignment, { invalidate: key });
+  const remove = useAction(deleteAssignment, { invalidate: key });
+
+  return (
+    <section className="space-y-4">
+      {teaches ? (
+        <div className="flex justify-end">
+          <button type="button" className={primaryButton} onClick={() => setAssigning(true)}>
+            <BookOpenCheck className="me-2 inline h-5 w-5" />
+            {s.new}
+          </button>
+        </div>
+      ) : (
+        <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{s.onlyTeacher}</p>
+      )}
+      {assignments.length === 0 ? (
+        <Card className="text-center text-gray-600">{m.empty}</Card>
+      ) : (
+        assignments.map((assignment) => {
+          const summary = classSummary(assignment, ids);
+          const percent = summary.total === 0 ? 0 : Math.round((summary.completed / summary.total) * 100);
+          const started = assignment.progress.length > 0;
+          return (
+            <Card key={assignment.id} className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <h3 className="text-xl font-bold">{assignment.text.title}</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Pill>{all.siraj.genre[assignment.text.genre]}</Pill>
+                    {assignment.dueOn ? (
+                      <Pill tone={isOverdue(assignment.dueOn, today) && assignment.archivedAt === null ? "red" : "orange"}>
+                        {m.due(assignment.dueOn)}
+                      </Pill>
+                    ) : null}
+                    {assignment.archivedAt ? <Pill tone="gray">{m.archived}</Pill> : null}
+                    <Pill tone="green">{m.summary(summary.completed, summary.reading, summary.total)}</Pill>
+                  </div>
+                  {assignment.note ? <p className="text-sm text-gray-600">{assignment.note}</p> : null}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={quietButton} onClick={() => setOpenId(openId === assignment.id ? null : assignment.id)}>
+                    {openId === assignment.id ? m.hideProgress : m.showProgress}
+                  </button>
+                  {teaches && assignment.archivedAt === null && started ? (
+                    <button
+                      type="button"
+                      className={quietButton}
+                      disabled={archive.isPending}
+                      onClick={() => window.confirm(m.archiveConfirm) && archive.mutate({ assignmentId: assignment.id })}
+                    >
+                      {m.archive}
+                    </button>
+                  ) : null}
+                  {teaches && !started ? (
+                    <button
+                      type="button"
+                      className={`${quietButton} hover:border-red-300 hover:text-red-700`}
+                      disabled={remove.isPending}
+                      onClick={() => window.confirm(m.deleteConfirm) && remove.mutate({ assignmentId: assignment.id })}
+                    >
+                      {m.delete}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                <div className="h-full bg-gradient-to-l from-orange-500 to-blue-500" style={{ width: `${percent}%` }} />
+              </div>
+              {openId === assignment.id ? (
+                <table className="w-full text-sm">
+                  <thead className="text-gray-500">
+                    <tr>
+                      <th className="py-2 text-start font-medium">{m.student}</th>
+                      <th className="py-2 text-start font-medium">{m.status}</th>
+                      <th className="py-2 text-start font-medium">%</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {roster.students.map((student) => {
+                      const progress = progressOf(assignment, student.id);
+                      const status = readingStatus(progress);
+                      return (
+                        <tr key={student.id}>
+                          <td className="py-2">{student.displayName}</td>
+                          <td className="py-2">
+                            <Pill tone={status === "completed" ? "green" : status === "reading" ? "orange" : "gray"}>
+                              {m.statusLabel[status]}
+                            </Pill>
+                          </td>
+                          <td className="py-2">{progress ? `${percentRead(progress, assignment.text.pageCount)}%` : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : null}
+            </Card>
+          );
+        })
+      )}
+      {assigning ? (
+        <Suspense fallback={null}>
+          <AssignModal roster={roster} userId={userId} onClose={() => setAssigning(false)} />
+        </Suspense>
+      ) : null}
+    </section>
+  );
+}
+
+function AssignModal({ roster, userId, onClose }: { roster: ClassRoster; userId: string; onClose: () => void }) {
+  const all = useMessages();
+  const m = all.siraj.assignDialog;
+  const s = all.staff.assign;
+  const { data: library } = useSuspenseQuery(sirajLibraryQueryOptions);
+  const [text, setText] = useState<SirajText | null>(null);
+  const [dueOn, setDueOn] = useState("");
+  const [note, setNote] = useState("");
+  const assign = useAction(assignText, {
+    invalidate: [["siraj-class", roster.klass.workspaceId, roster.klass.id]],
+    onSuccess: onClose,
+  });
+
+  return (
+    <Modal
+      title={text ? m.title(text.title) : s.pick}
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button type="button" className={quietButton} onClick={onClose}>
+            {s.cancel}
+          </button>
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={!text || assign.isPending}
+            onClick={() =>
+              text &&
+              assign.mutate({
+                workspaceId: roster.klass.workspaceId,
+                classId: roster.klass.id,
+                textId: text.id,
+                userId,
+                dueOn,
+                note,
+              })
+            }
+          >
+            {s.submit}
+          </button>
+        </>
+      }
+    >
+      {shelves(library).map((shelf) => (
+        <div key={shelf.genre} className="space-y-2">
+          <h4 className="font-bold text-gray-700">{all.siraj.shelf[shelf.genre]}</h4>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {shelf.texts.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setText(item)}
+                className={`rounded-xl border-2 p-3 text-start transition-all ${
+                  text?.id === item.id ? "border-orange-500 bg-orange-50" : "border-gray-100 hover:border-orange-200"
+                }`}
+              >
+                <p className="font-semibold">{item.title}</p>
+                <p className="mt-1 text-xs text-gray-500">
+                  {all.siraj.stage[item.stage]} · {all.siraj.pages(item.pageCount)}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <label className="block space-y-1">
+        <span className="text-sm font-medium text-gray-700">{m.dueOn}</span>
+        <input type="date" className={inputClass} value={dueOn} onChange={(event) => setDueOn(event.target.value)} />
+      </label>
+      <label className="block space-y-1">
+        <span className="text-sm font-medium text-gray-700">{m.note}</span>
+        <textarea className={inputClass} rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
+      </label>
+    </Modal>
+  );
+}
+
+/* ---------- Accounts (platform administrator) ---------- */
+
+function AccountsTab({
+  roster,
+  accounts,
+}: {
+  roster: ClassRoster;
+  accounts: { studentId: string }[];
+}) {
+  const all = useMessages();
+  const m = all.siraj.upload;
+  const [fileName, setFileName] = useState("");
+  const [problem, setProblem] = useState<ListProblem | "unreadable" | null>(null);
+  const [plan, setPlan] = useState<ListPlan | null>(null);
+  const [issued, setIssued] = useState<StudentCredential[] | null>(null);
+  const [failures, setFailures] = useState<{ studentId: string; code: string }[]>([]);
+  const hasAccount = (id: string) => accounts.some((row) => row.studentId === id);
+  const create = useAction(createStudentAccounts, {
+    invalidate: [["student-accounts", roster.klass.workspaceId]],
+    onSuccess: (result) => {
+      setPlan(null);
+      setFileName("");
+      setFailures(result.failures);
+      if (result.accounts.length > 0) setIssued(result.accounts);
+    },
+  });
+
+  const downloadTemplate = async () => {
+    const { default: writeXlsxFile } = await import("write-excel-file/browser");
+    const header = [
+      { value: m.columnNumber, fontWeight: "bold" as const },
+      { value: m.columnName, fontWeight: "bold" as const },
+    ];
+    const rows = roster.students.map((student) => [{ value: student.externalRef ?? "" }, { value: student.displayName }]);
+    await writeXlsxFile([header, ...rows], { rightToLeft: true, columns: [{ width: 18 }, { width: 36 }] }).toFile(
+      `${m.templateFile} - ${roster.klass.name}.xlsx`,
+    );
+  };
+
+  const read = async (file: File) => {
+    setFileName(file.name);
+    setPlan(null);
+    setProblem(null);
+    try {
+      const { readSheet } = await import("read-excel-file/browser");
+      const list = readStudentList(await readSheet(file));
+      if (typeof list === "string") setProblem(list);
+      else setPlan(planAccounts(list, roster.students, hasAccount));
+    } catch {
+      setProblem("unreadable");
+    }
+  };
+
+  const nameOf = (id: string) => roster.students.find((student) => student.id === id)?.displayName ?? id;
+
+  return (
+    <Card className="space-y-5">
+      <div>
+        <h3 className="text-2xl font-bold">{m.title}</h3>
+        <p className="mt-1 text-gray-600">{m.description}</p>
+      </div>
+      <ol className="list-decimal space-y-1 ps-5 text-gray-700">
+        <li>{m.step1}</li>
+        <li>{m.step2}</li>
+        <li>{m.step3}</li>
+      </ol>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={quietButton} onClick={() => void downloadTemplate()}>
+          <Download className="me-1 inline h-4 w-4" />
+          {m.template}
+        </button>
+        <label className={`${quietButton} cursor-pointer`}>
+          <Upload className="me-1 inline h-4 w-4" />
+          {m.choose}
+          <input
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void read(file);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      </div>
+      {fileName ? <p className="text-sm text-gray-500">{m.file(fileName)}</p> : null}
+      {problem ? <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{m.problem[problem]}</p> : null}
+      {plan ? (
+        <div className="space-y-3">
+          <p className="font-semibold">{m.ready(plan.create.length)}</p>
+          {plan.create.length > 0 ? (
+            <ul className="max-h-56 overflow-y-auto rounded-xl border-2 border-gray-100 p-3 text-sm">
+              {plan.create.map((item) => (
+                <li key={item.studentId} className="flex justify-between gap-2 py-1">
+                  <span>{item.displayName}</span>
+                  <span className="font-mono" dir="ltr">
+                    {item.studentNumber}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {plan.skipped.length > 0 ? (
+            <div className="text-sm">
+              <p className="font-medium text-red-700">{m.skipped(plan.skipped.length)}</p>
+              <ul className="max-h-40 overflow-y-auto text-gray-600">
+                {plan.skipped.map((item) => (
+                  <li key={item.line}>
+                    {m.line(item.line)} {item.name || "—"}: {m.issue[item.issue]}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {plan.missing.length > 0 ? <p className="text-sm text-gray-500">{m.missing(plan.missing.join("، "))}</p> : null}
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={plan.create.length === 0 || create.isPending}
+            onClick={() =>
+              create.mutate({
+                items: plan.create.map(({ studentId, studentNumber }) => ({ studentId, studentNumber })),
+              })
+            }
+          >
+            {m.submit(plan.create.length)}
+          </button>
+        </div>
+      ) : null}
+      {failures.length > 0 ? (
+        <ul className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          {failures.map((item) => (
+            <li key={item.studentId}>
+              {nameOf(item.studentId)}: {(all.siraj.accounts.failure as Record<string, string>)[item.code] ?? item.code}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {issued ? <CredentialsModal credentials={issued} onClose={() => setIssued(null)} /> : null}
+    </Card>
+  );
+}
+
+function CredentialsModal({ credentials, onClose }: { credentials: StudentCredential[]; onClose: () => void }) {
+  const c = useMessages().siraj.credentials;
+  const printArea = useRef<HTMLDivElement>(null);
+
+  const print = () => {
+    const html = printArea.current?.innerHTML ?? "";
+    const frame = window.open("", "_blank", "width=800,height=900");
+    if (!frame) return;
+    frame.document.write(
+      `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${c.title}</title>` +
+        `<style>body{font-family:Tajawal,Arial,sans-serif;margin:16px}.card{border:1px dashed #555;border-radius:10px;` +
+        `padding:12px 16px;margin:0 0 12px;break-inside:avoid}.card h3{margin:0 0 6px;font-size:16px}` +
+        `.card p{margin:4px 0;font-size:14px}.ltr{direction:ltr;unicode-bidi:embed;font-family:monospace;font-size:15px}</style>` +
+        `</head><body>${html}</body></html>`,
+    );
+    frame.document.close();
+    frame.focus();
+    frame.print();
+  };
+
+  const download = async () => {
+    const { default: writeXlsxFile } = await import("write-excel-file/browser");
+    const bold = (value: string) => ({ value, fontWeight: "bold" as const });
+    await writeXlsxFile(
+      [
+        [bold(c.name), bold(c.username), bold(c.password)],
+        ...credentials.map((item) => [{ value: item.displayName }, { value: item.username }, { value: item.password }]),
+      ],
+      { rightToLeft: true, columns: [{ width: 34 }, { width: 22 }, { width: 22 }] },
+    ).toFile(`${c.file}.xlsx`);
+  };
+
+  return (
+    <Modal
+      title={c.title}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={quietButton} onClick={() => void download()}>
+            <Download className="me-1 inline h-4 w-4" />
+            {c.download}
+          </button>
+          <button type="button" className={quietButton} onClick={print}>
+            <Printer className="me-1 inline h-4 w-4" />
+            {c.print}
+          </button>
+          <button type="button" className={primaryButton} onClick={onClose}>
+            <CheckCircle2 className="me-1 inline h-4 w-4" />
+            {c.close}
+          </button>
+        </>
+      }
+    >
+      <p className="text-sm text-gray-600">{c.description}</p>
+      <div ref={printArea} className="space-y-2">
+        {credentials.map((item) => (
+          <div key={item.studentId} className="card rounded-xl border-2 border-dashed border-orange-200 p-3 text-sm">
+            <h3 className="font-bold">
+              {c.cardTitle} — {item.displayName}
+            </h3>
+            <p>
+              {c.username}:{" "}
+              <span className="ltr font-mono" dir="ltr">
+                {item.username}
+              </span>
+            </p>
+            <p>
+              {c.password}:{" "}
+              <span className="ltr font-mono" dir="ltr">
+                {item.password}
+              </span>
+            </p>
+            <p className="text-xs text-gray-500">{c.firstSignIn}</p>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+

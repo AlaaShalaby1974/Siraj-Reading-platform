@@ -1,0 +1,271 @@
+/**
+ * Pure helpers for Siraj, the school reading platform: reading status, class summaries and the
+ * checks a form makes before sending. The database checks every rule again.
+ */
+import type { SirajAssignment, SirajGenre, SirajProgress, SirajStage } from "./domain";
+
+export const SIRAJ_STAGES: readonly SirajStage[] = ["4-6", "7-9", "10-12"];
+/** The library's shelves, in the order they are shown. */
+export const SIRAJ_GENRES: readonly SirajGenre[] = ["story", "informational", "poem", "book", "other"];
+
+/** The ACALA stage of a grade (1–12 by its ordinal); grades before 4 read with stage 4–6. */
+export function stageOfGrade(ordinal: number | null): SirajStage | null {
+  if (ordinal === null || !Number.isFinite(ordinal) || ordinal < 1) return null;
+  if (ordinal <= 6) return "4-6";
+  if (ordinal <= 9) return "7-9";
+  return "10-12";
+}
+
+/** The library on shelves: the texts of each genre in order, empty shelves left out. */
+export function shelves<T extends { genre: SirajGenre }>(texts: readonly T[]): { genre: SirajGenre; texts: T[] }[] {
+  return SIRAJ_GENRES.map((genre) => ({ genre, texts: texts.filter((text) => text.genre === genre) })).filter(
+    (shelf) => shelf.texts.length > 0,
+  );
+}
+
+/** The chapter a page belongs to: the last heading at or before it. */
+export function chapterAt(pages: readonly { ordinal: number; heading: string | null }[], page: number): string | null {
+  let heading: string | null = null;
+  for (const item of [...pages].sort((a, b) => a.ordinal - b.ordinal)) {
+    if (item.ordinal > page) break;
+    if (item.heading) heading = item.heading;
+  }
+  return heading;
+}
+
+export type ReadingStatus = "not_started" | "reading" | "completed";
+
+export function readingStatus(progress: SirajProgress | undefined): ReadingStatus {
+  if (!progress) return "not_started";
+  return progress.completedAt ? "completed" : "reading";
+}
+
+export function progressOf(
+  assignment: SirajAssignment,
+  studentId: string,
+): SirajProgress | undefined {
+  return assignment.progress.find((row) => row.studentId === studentId);
+}
+
+/** Share of the text read, by the furthest page reached (0–100, whole numbers). */
+export function percentRead(progress: SirajProgress | undefined, pageCount: number): number {
+  if (!progress || pageCount <= 0) return 0;
+  return Math.min(100, Math.round((progress.furthestPage / pageCount) * 100));
+}
+
+export type ClassSummary = {
+  total: number;
+  completed: number;
+  reading: number;
+  notStarted: number;
+};
+
+/** How a class stands on one assignment, counted over the students currently enrolled. */
+export function classSummary(
+  assignment: SirajAssignment,
+  studentIds: readonly string[],
+): ClassSummary {
+  let completed = 0;
+  let reading = 0;
+  for (const id of studentIds) {
+    const status = readingStatus(progressOf(assignment, id));
+    if (status === "completed") completed += 1;
+    else if (status === "reading") reading += 1;
+  }
+  return {
+    total: studentIds.length,
+    completed,
+    reading,
+    notStarted: studentIds.length - completed - reading,
+  };
+}
+
+export function isOverdue(dueOn: string | null, today: string): boolean {
+  return dueOn !== null && dueOn < today;
+}
+
+/** The page a student opens: where they stopped, or the first page. */
+export function openingPage(progress: SirajProgress | undefined, pageCount: number): number {
+  if (!progress) return 1;
+  return Math.min(Math.max(progress.currentPage, 1), Math.max(pageCount, 1));
+}
+
+const TEMPORARY = /^[a-z2-9]{4}-[a-z2-9]{4}$/;
+
+export type PasswordProblem = "too_short" | "looks_temporary" | "mismatch";
+
+/** A new password a student chooses on first sign-in. */
+export function passwordProblem(password: string, confirm: string): PasswordProblem | null {
+  if (password.length < 8) return "too_short";
+  if (TEMPORARY.test(password)) return "looks_temporary";
+  if (password !== confirm) return "mismatch";
+  return null;
+}
+
+/* ---------- Student accounts from the school's list ---------- */
+
+/** Same value as STUDENT_DOMAIN in supabase/functions/siraj-accounts/accounts.ts. */
+export const STUDENT_DOMAIN = "student.siraj.invalid";
+
+/** What the sign-in box holds → the address to sign in with: a user name ("20341.3fa2") gets the
+ *  reserved student domain; an email stays as typed. */
+export function signInAddress(input: string): string {
+  const value = input.trim();
+  return value.includes("@") ? value : `${value.toLowerCase()}@${STUDENT_DOMAIN}`;
+}
+
+const NUMBER = /^[a-z0-9][a-z0-9-]{0,19}$/;
+
+/** A student number as the function accepts it, or null. Arabic-Indic digits become 0–9. */
+export function normaliseNumber(raw: string): string | null {
+  const value = raw
+    .trim()
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\s+/g, "")
+    .toLowerCase();
+  return NUMBER.test(value) ? value : null;
+}
+
+/** A name compared loosely: no diacritics or tatweel, one alef, ى→ي, ة→ه, single spaces. */
+export function nameKey(name: string): string {
+  return name
+    .normalize("NFC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+const NAME_HEADERS = ["الاسم", "اسم الطالب", "الطالب", "name", "student name", "student"];
+const NUMBER_HEADERS = ["رقم الطالب", "الرقم", "رقم", "الرقم الأكاديمي", "student number", "student id", "number", "id"];
+
+export type ListRow = { line: number; name: string; number: string };
+export type ListProblem = "no_columns" | "empty";
+
+const cellText = (cell: unknown) =>
+  cell === null || cell === undefined ? "" : String(cell).trim();
+
+/** Rows of the uploaded sheet → name and number of each student. The header row is found by its
+ *  titles (Arabic or English) within the first five rows; blank rows are skipped. */
+export function readStudentList(rows: readonly (readonly unknown[])[]): ListRow[] | ListProblem {
+  const headerAt = rows.slice(0, 5).findIndex((row) => {
+    const titles = row.map((cell) => nameKey(cellText(cell)));
+    return (
+      titles.some((t) => NAME_HEADERS.map(nameKey).includes(t)) &&
+      titles.some((t) => NUMBER_HEADERS.map(nameKey).includes(t))
+    );
+  });
+  if (headerAt < 0) return "no_columns";
+  const titles = (rows[headerAt] ?? []).map((cell) => nameKey(cellText(cell)));
+  const nameCol = titles.findIndex((t) => NAME_HEADERS.map(nameKey).includes(t));
+  const numberCol = titles.findIndex((t) => NUMBER_HEADERS.map(nameKey).includes(t));
+  const list: ListRow[] = [];
+  rows.slice(headerAt + 1).forEach((row, index) => {
+    const name = cellText(row[nameCol]);
+    const number = cellText(row[numberCol]);
+    if (name === "" && number === "") return;
+    list.push({ line: headerAt + index + 2, name, number });
+  });
+  return list.length === 0 ? "empty" : list;
+}
+
+export type RowIssue = "no_number" | "bad_number" | "not_in_class" | "has_account" | "repeated";
+export type ListPlan = {
+  /** Accounts to create, in the list's order. */
+  create: { studentId: string; studentNumber: string; displayName: string; line: number }[];
+  /** Rows not used, with the reason. */
+  skipped: { line: number; name: string; number: string; issue: RowIssue }[];
+  /** Students of the class with no account who are not in the list. */
+  missing: string[];
+};
+
+/** Matches the list to the class roster: by student number first (the roster's reference), then by name. */
+export function planAccounts(
+  list: readonly ListRow[],
+  students: readonly { id: string; displayName: string; externalRef: string | null }[],
+  hasAccount: (studentId: string) => boolean,
+): ListPlan {
+  const plan: ListPlan = { create: [], skipped: [], missing: [] };
+  const used = new Set<string>();
+  const numbers = new Set<string>();
+  for (const row of list) {
+    const skip = (issue: RowIssue) => plan.skipped.push({ ...row, issue });
+    if (row.number === "") {
+      skip("no_number");
+      continue;
+    }
+    const number = normaliseNumber(row.number);
+    if (!number) {
+      skip("bad_number");
+      continue;
+    }
+    const byNumber = students.filter(
+      (s) => s.externalRef !== null && normaliseNumber(s.externalRef) === number,
+    );
+    const byName = students.filter((s) => nameKey(s.displayName) === nameKey(row.name));
+    const student = byNumber.length === 1 ? byNumber[0] : byName.length === 1 ? byName[0] : undefined;
+    if (!student) {
+      skip("not_in_class");
+      continue;
+    }
+    if (used.has(student.id) || numbers.has(number)) {
+      skip("repeated");
+      continue;
+    }
+    used.add(student.id);
+    numbers.add(number);
+    if (hasAccount(student.id)) {
+      skip("has_account");
+      continue;
+    }
+    plan.create.push({
+      studentId: student.id,
+      studentNumber: number,
+      displayName: student.displayName,
+      line: row.line,
+    });
+  }
+  plan.missing = students
+    .filter((s) => !used.has(s.id) && !hasAccount(s.id))
+    .map((s) => s.displayName);
+  return plan;
+}
+
+/** Splits a list into batches the function accepts. */
+export function batches<T>(items: readonly T[], size = 40): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** A student's numbers on the Siraj home page, from assigned and free reading alike. */
+export function studentStats(
+  assignments: readonly SirajAssignment[],
+  studentId: string,
+  free: readonly { progress: SirajProgress }[],
+): { completed: number; reading: number; pages: number; open: number } {
+  const assigned = assignments
+    .map((assignment) => ({ assignment, progress: progressOf(assignment, studentId) }))
+    .filter((row) => row.assignment.archivedAt === null || row.progress !== undefined);
+  const all = [
+    ...assigned.flatMap((row) => (row.progress ? [row.progress] : [])),
+    ...free.map((row) => row.progress),
+  ];
+  return {
+    completed: all.filter((progress) => progress.completedAt !== null).length,
+    reading: all.filter((progress) => progress.completedAt === null).length,
+    pages: all.reduce((sum, progress) => sum + progress.furthestPage, 0),
+    open: assigned.filter(
+      (row) => row.assignment.archivedAt === null && !row.progress?.completedAt,
+    ).length,
+  };
+}
+
+/** Today in the UAE as YYYY-MM-DD, the default work date. */
+export function todayInDubai(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(now);
+}

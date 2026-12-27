@@ -6,7 +6,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter var", ...fontFamily.sans],
+        sans: ["Tajawal", ...fontFamily.sans],
+        siraj: ["Tajawal", ...fontFamily.sans],
       },
       borderRadius: {
         DEFAULT: "8px",

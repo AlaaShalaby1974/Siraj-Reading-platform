@@ -1,0 +1,373 @@
+/**
+ * Every read Siraj makes, through the signed-in session: row-level security in the ACALA database
+ * decides what each person sees (a student their own reading; staff their classes).
+ */
+import { queryOptions } from "@tanstack/react-query";
+import type {
+  ClassFreeReading,
+  ClassRoster,
+  ClassSummary,
+  Membership,
+  SchoolRole,
+  Session,
+  SirajAssignment,
+  SirajPage,
+  SirajProgress,
+  SirajStage,
+  SirajText,
+  StudentAccountStatus,
+  StudentLibrary,
+  StudentSession,
+} from "./domain";
+import { stageOfGrade } from "./siraj";
+import { supabase } from "./supabase";
+
+function rows<T>(result: { data: T[] | null; error: unknown }): T[] {
+  if (result.error) throw result.error;
+  return result.data ?? [];
+}
+
+const isSchoolRole = (role: string): role is SchoolRole => role === "teacher" || role === "school_lead";
+const byArabic = (a: string, b: string) => a.localeCompare(b, "ar");
+
+/* ---------- Session ---------- */
+
+async function loadSession(): Promise<Session | null> {
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return null;
+  if (user.app_metadata?.["acala_role"] === "student") {
+    return { kind: "student", userId: user.id, student: await loadStudentSession(user.id) };
+  }
+  const [profile, members, schoolRows] = await Promise.all([
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    supabase.from("workspace_members").select("workspace_id, is_admin").eq("user_id", user.id).eq("status", "active"),
+    supabase
+      .from("workspace_member_schools")
+      .select("workspace_id, school_id, role")
+      .eq("user_id", user.id)
+      .eq("status", "active"),
+  ]);
+  if (profile.error) throw profile.error;
+  const memberRows = rows(members);
+  const roleRows = rows(schoolRows);
+  const workspaces =
+    memberRows.length === 0
+      ? []
+      : rows(
+          await supabase
+            .from("workspaces")
+            .select("id, name, kind")
+            .in(
+              "id",
+              memberRows.map((row) => row.workspace_id),
+            ),
+        );
+  const memberships: Membership[] = workspaces
+    .filter((workspace) => workspace.kind === "institution")
+    .map((workspace) => ({
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+      isAdmin: memberRows.some((row) => row.workspace_id === workspace.id && row.is_admin),
+      schoolRoles: roleRows.flatMap((row) =>
+        row.workspace_id === workspace.id && isSchoolRole(row.role) ? [{ schoolId: row.school_id, role: row.role }] : [],
+      ),
+    }))
+    .sort((a, b) => byArabic(a.workspaceName, b.workspaceName));
+  return {
+    kind: "staff",
+    userId: user.id,
+    fullName: profile.data?.full_name ?? "",
+    email: user.email ?? null,
+    memberships,
+  };
+}
+
+async function loadStudentSession(userId: string): Promise<StudentSession | null> {
+  const account = await supabase
+    .from("student_accounts")
+    .select("student_id, workspace_id, must_change_password, disabled_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (account.error) throw account.error;
+  if (!account.data || account.data.disabled_at) return null;
+  const student = await supabase.from("students").select("display_name").eq("id", account.data.student_id).maybeSingle();
+  if (student.error) throw student.error;
+  if (!student.data) return null;
+  return {
+    studentId: account.data.student_id,
+    workspaceId: account.data.workspace_id,
+    displayName: student.data.display_name,
+    mustChangePassword: account.data.must_change_password,
+  };
+}
+
+export const sessionQueryOptions = queryOptions({ queryKey: ["session"], queryFn: loadSession, staleTime: 60_000 });
+
+/* ---------- Classes (staff) ---------- */
+
+/** The open classes the user may see in a workspace: an administrator all, a school lead their school's,
+ *  a teacher their own. */
+export const classesQueryOptions = (workspaceId: string, userId: string) =>
+  queryOptions({
+    queryKey: ["classes", workspaceId, userId],
+    queryFn: async (): Promise<ClassSummary[]> => {
+      const [classes, schools, mine] = await Promise.all([
+        supabase
+          .from("class_groups")
+          .select("id, workspace_id, school_id, name, grade_label")
+          .eq("workspace_id", workspaceId)
+          .is("archived_at", null)
+          .then(rows),
+        supabase.from("schools").select("id, name").eq("workspace_id", workspaceId).then(rows),
+        supabase.from("class_teachers").select("class_id").eq("workspace_id", workspaceId).eq("user_id", userId).then(rows),
+      ]);
+      return classes
+        .map((row) => ({
+          id: row.id,
+          workspaceId: row.workspace_id,
+          schoolId: row.school_id,
+          schoolName: schools.find((school) => school.id === row.school_id)?.name ?? null,
+          name: row.name,
+          gradeLabel: row.grade_label,
+          teaches: mine.some((item) => item.class_id === row.id),
+        }))
+        .sort((a, b) => byArabic(a.name, b.name));
+    },
+    staleTime: 30_000,
+  });
+
+/** A class's current students (open enrolment periods) and its teachers' ids. */
+export const rosterQueryOptions = (klass: ClassSummary) =>
+  queryOptions({
+    queryKey: ["roster", klass.workspaceId, klass.id],
+    queryFn: async (): Promise<ClassRoster> => {
+      const [periods, teachers] = await Promise.all([
+        supabase
+          .from("class_enrollments")
+          .select("student_id")
+          .eq("workspace_id", klass.workspaceId)
+          .eq("class_id", klass.id)
+          .is("ends_on", null)
+          .then(rows),
+        supabase.from("class_teachers").select("user_id").eq("workspace_id", klass.workspaceId).eq("class_id", klass.id).then(rows),
+      ]);
+      const ids = [...new Set(periods.map((row) => row.student_id))];
+      const students =
+        ids.length === 0
+          ? []
+          : rows(
+              await supabase
+                .from("students")
+                .select("id, display_name, external_ref")
+                .in("id", ids)
+                .is("archived_at", null),
+            );
+      return {
+        klass,
+        students: students
+          .map((row) => ({ id: row.id, displayName: row.display_name, externalRef: row.external_ref }))
+          .sort((a, b) => byArabic(a.displayName, b.displayName)),
+        teachers: teachers.map((row) => row.user_id),
+      };
+    },
+    staleTime: 15_000,
+  });
+
+/* ---------- Library and reading ---------- */
+
+const TEXT_COLUMNS = "id, title, summary, stage, genre";
+
+async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
+  let query = supabase.from("siraj_texts").select(TEXT_COLUMNS).order("title");
+  if (textIds) {
+    if (textIds.length === 0) return [];
+    query = query.in("id", [...textIds]);
+  }
+  const texts = rows(await query);
+  if (texts.length === 0) return [];
+  const pages = rows(
+    await supabase
+      .from("siraj_text_pages")
+      .select("text_id")
+      .in(
+        "text_id",
+        texts.map((text) => text.id),
+      ),
+  );
+  return texts.map((text) => ({
+    id: text.id,
+    title: text.title,
+    summary: text.summary,
+    stage: text.stage as SirajText["stage"],
+    genre: text.genre as SirajText["genre"],
+    pageCount: pages.filter((page) => page.text_id === text.id).length,
+  }));
+}
+
+/** The published library (everyone signed in sees published texts only). */
+export const sirajLibraryQueryOptions = queryOptions({
+  queryKey: ["siraj-library"],
+  queryFn: () => loadTexts(),
+  staleTime: 60_000,
+});
+
+const toProgress = (row: {
+  student_id: string;
+  current_page: number;
+  furthest_page: number;
+  completed_at: string | null;
+  last_read_at: string;
+}): SirajProgress => ({
+  studentId: row.student_id,
+  currentPage: row.current_page,
+  furthestPage: row.furthest_page,
+  completedAt: row.completed_at,
+  lastReadAt: row.last_read_at,
+});
+
+/** Assignments the caller can see (a class's staff, or a student for their own class), with texts and progress. */
+async function loadAssignments(filter: { workspaceId: string; classId?: string }): Promise<SirajAssignment[]> {
+  let query = supabase
+    .from("siraj_assignments")
+    .select("id, workspace_id, class_id, text_id, due_on, note, created_at, archived_at")
+    .eq("workspace_id", filter.workspaceId)
+    .order("created_at", { ascending: false });
+  if (filter.classId) query = query.eq("class_id", filter.classId);
+  const assignments = rows(await query);
+  if (assignments.length === 0) return [];
+  const [texts, progress] = await Promise.all([
+    loadTexts([...new Set(assignments.map((row) => row.text_id))]),
+    supabase
+      .from("siraj_reading_progress")
+      .select("assignment_id, student_id, current_page, furthest_page, completed_at, last_read_at")
+      .in(
+        "assignment_id",
+        assignments.map((row) => row.id),
+      )
+      .then(rows),
+  ]);
+  return assignments.flatMap((row) => {
+    const text = texts.find((item) => item.id === row.text_id);
+    if (!text) return [];
+    return [
+      {
+        id: row.id,
+        workspaceId: row.workspace_id,
+        classId: row.class_id,
+        text,
+        dueOn: row.due_on,
+        note: row.note,
+        createdAt: row.created_at,
+        archivedAt: row.archived_at,
+        progress: progress.filter((item) => item.assignment_id === row.id).map(toProgress),
+      },
+    ];
+  });
+}
+
+export const sirajClassQueryOptions = (workspaceId: string, classId: string) =>
+  queryOptions({
+    queryKey: ["siraj-class", workspaceId, classId],
+    queryFn: () => loadAssignments({ workspaceId, classId }),
+    staleTime: 15_000,
+  });
+
+/** A student's own assignments (RLS limits them to the student's class) with their own progress. */
+export const studentHomeQueryOptions = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["siraj-student", workspaceId],
+    queryFn: () => loadAssignments({ workspaceId }),
+    staleTime: 15_000,
+  });
+
+export const textPagesQueryOptions = (textId: string) =>
+  queryOptions({
+    queryKey: ["siraj-pages", textId],
+    queryFn: async () =>
+      rows(
+        await supabase
+          .from("siraj_text_pages")
+          .select("ordinal, body, heading")
+          .eq("text_id", textId)
+          .order("ordinal", { ascending: true }),
+      ).map((page): SirajPage => ({ ordinal: page.ordinal, body: page.body, heading: page.heading })),
+    staleTime: 5 * 60_000,
+  });
+
+const FREE_COLUMNS = "student_id, text_id, current_page, furthest_page, completed_at, last_read_at";
+
+/** A student's library: the published texts of their stage (all stages when their class has no grade),
+ *  and what they have opened on their own. The student's classes are visible to them under RLS. */
+export const studentLibraryQueryOptions = (studentId: string) =>
+  queryOptions({
+    queryKey: ["siraj-student-library", studentId],
+    queryFn: async (): Promise<StudentLibrary> => {
+      const [classes, texts, reading] = await Promise.all([
+        supabase.from("class_groups").select("framework_grade_id").is("archived_at", null).then(rows),
+        loadTexts(),
+        supabase.from("siraj_free_reading").select(FREE_COLUMNS).eq("student_id", studentId).then(rows),
+      ]);
+      const gradeIds = [
+        ...new Set(classes.map((row) => row.framework_grade_id).filter((id): id is string => id !== null)),
+      ];
+      const grades =
+        gradeIds.length === 0
+          ? []
+          : rows(await supabase.from("framework_grades").select("ordinal").in("id", gradeIds));
+      const stages = [
+        ...new Set(grades.map((row) => stageOfGrade(row.ordinal)).filter((stage): stage is SirajStage => stage !== null)),
+      ];
+      return {
+        stages,
+        texts: stages.length === 0 ? texts : texts.filter((text) => stages.includes(text.stage)),
+        reading: reading.map((row) => ({ textId: row.text_id, progress: toProgress(row) })),
+      };
+    },
+    staleTime: 15_000,
+  });
+
+/** Free reading of these students (a class's roster), for the class staff, newest first. */
+export const classFreeReadingQueryOptions = (workspaceId: string, studentIds: readonly string[]) =>
+  queryOptions({
+    queryKey: ["siraj-free", workspaceId, [...studentIds].sort()],
+    queryFn: async (): Promise<ClassFreeReading> => {
+      if (studentIds.length === 0) return [];
+      const reading = rows(
+        await supabase
+          .from("siraj_free_reading")
+          .select(FREE_COLUMNS)
+          .eq("workspace_id", workspaceId)
+          .in("student_id", [...studentIds])
+          .order("last_read_at", { ascending: false }),
+      );
+      const texts = await loadTexts([...new Set(reading.map((row) => row.text_id))]);
+      return reading.flatMap((row) => {
+        const text = texts.find((item) => item.id === row.text_id);
+        return text ? [{ text, progress: toProgress(row) }] : [];
+      });
+    },
+    staleTime: 15_000,
+  });
+
+/** Which of these students have a Siraj account. */
+export const studentAccountsQueryOptions = (workspaceId: string, studentIds: readonly string[]) =>
+  queryOptions({
+    queryKey: ["student-accounts", workspaceId, [...studentIds].sort()],
+    queryFn: async (): Promise<StudentAccountStatus[]> =>
+      studentIds.length === 0
+        ? []
+        : rows(
+            await supabase
+              .from("student_accounts")
+              .select("student_id, must_change_password, disabled_at, created_at")
+              .eq("workspace_id", workspaceId)
+              .in("student_id", [...studentIds]),
+          ).map((row) => ({
+            studentId: row.student_id,
+            mustChangePassword: row.must_change_password,
+            disabledAt: row.disabled_at,
+            createdAt: row.created_at,
+          })),
+    staleTime: 15_000,
+  });

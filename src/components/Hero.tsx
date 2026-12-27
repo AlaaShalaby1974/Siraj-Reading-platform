@@ -30,7 +30,7 @@ export function Hero() {
         </p>
         
         <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-          <button className="group px-8 py-4 bg-gradient-to-l from-orange-600 to-orange-500 text-white font-bold rounded-2xl shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <button onClick={() => document.getElementById("sign-in")?.scrollIntoView({ behavior: "smooth" })} className="group px-8 py-4 bg-gradient-to-l from-orange-600 to-orange-500 text-white font-bold rounded-2xl shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300">
             <span className="flex items-center gap-2">
               ابدأ الآن
               <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">

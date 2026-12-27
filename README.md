@@ -1,30 +1,18 @@
-# منصة القراءة العربية - الواجهة الأساسية
+# سراج — منصة القراءة
 
-This is a project built with Stunning.
+منصة سراج للقراءة العربية في المدارس. الواجهة (Vite + React + Tailwind) تُنشر على Vercel من هذا المستودع،
+والبيانات في قاعدة ACALA على Supabase (المشروع ACALA-Development)، يحرسها أمان الصفوف (RLS) في قاعدة البيانات.
 
-This project is connected to the deployment: `animated-tiger-199`.
+- **الطالب**: يدخل باسم المستخدم من بطاقته، يختار كلمة مروره في أول دخول، ويرى إحصائياته و«واجباتي» و«المكتبة الرقمية» ويقرأ.
+- **مدير المنصة** (مدير الاشتراك): يرفع قائمة Excel للصف وينشئ حسابات الطلاب (الدالة `siraj-accounts` في مستودع ACALA).
+- **إدارة المدرسة والمعلم**: يريان تقدّم الطلاب والإحصائيات. **معلم الصف** وحده يكلّف صفه بالنصوص ويتابع من قرأ.
 
-## Project structure
+تغيير قاعدة البيانات أو دوال الخادم يتم في مستودع ACALA (arabic-cognitive-assessment)، لا هنا.
+بعد أي تغيير في الجداول: انسخ الأنواع المولّدة إلى `src/lib/database.types.ts`.
 
-The frontend code is in the `app` directory and is built with [Vite](https://vitejs.dev/).
-
-The backend code is in the `convex` directory.
-
-`npm run dev` will start the frontend and backend servers.
-
-## App authentication
-
-Stunning apps use built-in authentication with Anonymous auth for easy sign in. You may wish to change this before deploying your app.
-
-## Developing and deploying your app
-
-Your full-stack application includes:
-* Built-in database for data storage
-* Authentication system with multiple providers
-* File upload and storage capabilities
-* Real-time UI updates
-* Background workflows and scheduled tasks
-
-## HTTP API
-
-User-defined http routes are defined in the `convex/router.ts` file. We split these routes into a separate file from `convex/http.ts` to allow us to prevent the LLM from modifying the authentication routes.
+```
+npm install
+npm run dev     # تطوير
+npm test        # اختبارات القواعد البحتة
+npm run build   # فحص الأنواع والبناء
+```

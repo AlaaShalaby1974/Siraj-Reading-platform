@@ -68,7 +68,7 @@ import { useMessages } from "@/lib/messages";
 import type { Period } from "@/lib/analytics";
 import { byStudent, inRange, periodRange } from "@/lib/analytics";
 import { AcalaTab, HomeView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
-import { GlowingLantern, StarPattern } from "@/components/Banner";
+import { LuxuryBanner, RadiantLantern, StarPattern } from "@/components/Banner";
 import type { ReportContext } from "./Reports";
 import {
   Card,
@@ -163,24 +163,21 @@ function Shell({
   return (
     <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
       <div className="min-w-0 flex-1 space-y-6">
-        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-l from-white via-violet-50/50 to-orange-50/60 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-          <StarPattern className="absolute inset-0 h-full w-full" color="#7c3aed" opacity={0.14} />
-          <div
-            className="absolute inset-y-0 end-0 w-2/3"
-            style={{ background: "radial-gradient(ellipse at 12% 50%, rgba(251,191,36,0.18), transparent 60%)" }}
-          />
-          <div className="absolute inset-y-0 end-12 hidden items-center md:flex">
-            <GlowingLantern />
+        <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-white shadow-[0_8px_30px_rgba(76,29,149,0.10)]">
+          <LuxuryBanner className="absolute inset-0 h-full w-full" />
+          <div className="absolute inset-y-0 end-8 hidden items-center md:flex">
+            <RadiantLantern />
           </div>
-          <div className="relative flex min-h-[180px] flex-col justify-center gap-2 px-8 py-6 md:w-[60%]">
-            <p className="text-sm font-medium text-gray-500">
-              {m.hello(fullName)} · <span className="text-orange-600">{m.roles[role]}</span>
+          <div className="relative flex min-h-[230px] flex-col justify-start gap-3 px-8 pb-16 pt-8 md:w-[42%]">
+            <p className="flex items-center gap-2 text-base font-semibold text-gray-700">
+              {m.hello(fullName)}
+              <span className="rounded-full bg-gradient-to-l from-amber-500 to-amber-400 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
             </p>
-            <h1 className="flex items-center gap-3 text-3xl font-extrabold text-gray-900">
-              <BarChart3 className="h-8 w-8 text-violet-600" />
+            <h1 className="flex items-center gap-3 text-4xl font-extrabold text-indigo-950">
+              <BarChart3 className="h-9 w-9 text-violet-600" />
               {sh.title}
             </h1>
-            <p className="text-gray-600">{sh.subtitle(klass?.name ?? "—")}</p>
+            <p className="text-lg text-gray-600">{sh.subtitle(klass?.name ?? "—")}</p>
           </div>
         </section>
 

@@ -74,8 +74,9 @@ import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
 import type { Period } from "@/lib/analytics";
 import { byStudent, inRange, periodRange } from "@/lib/analytics";
-import { AcalaTab, AnalyticsView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
+import { AnalyticsView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
 import { HomeView } from "./Home";
+import { AcalaTab } from "./Acala";
 import { StarPattern } from "@/components/Banner";
 import type { ReportContext } from "./Reports";
 import {
@@ -513,7 +514,7 @@ function ClassWorkspace({
         </div>
       </div>
     );
-  if (view === "acala") return <AcalaTab />;
+  if (view === "acala") return <AcalaTab ctx={ctx} />;
   return null;
 }
 

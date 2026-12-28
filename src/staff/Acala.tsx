@@ -1,0 +1,233 @@
+/**
+ * The ACALA tab: the class's cognitive profile in the five reading domains, from the teacher's reviews
+ * of comprehension answers only (Claude's proposals never count). With no reviews, it explains how the
+ * profile fills; no number is shown that the teacher has not judged.
+ */
+import { BrainCircuit, Users } from "lucide-react";
+import { LevelBadge } from "@/components/Level";
+import { Panel, Source } from "@/components/stats";
+import { useMessages } from "@/lib/messages";
+import { DOMAINS, byDomain, domainLevelCounts, studentDomainMeans, supportGroups } from "@/lib/performance";
+import type { Domain } from "@/lib/performance";
+import type { ReportContext } from "./Reports";
+
+const LEVEL_COLORS: Record<1 | 2 | 3 | 4, string> = { 4: "#7c3aed", 3: "#22c55e", 2: "#f59e0b", 1: "#ef4444" };
+
+const cellTone = (mean: number | null) =>
+  mean === null
+    ? "bg-gray-50 text-gray-300"
+    : mean >= 3.5
+      ? "bg-violet-100 text-violet-800"
+      : mean >= 2.5
+        ? "bg-green-100 text-green-800"
+        : mean >= 1.5
+          ? "bg-amber-100 text-amber-800"
+          : "bg-red-100 text-red-700";
+
+export function AcalaTab({ ctx }: { ctx: ReportContext }) {
+  const all = useMessages();
+  const m = all.staff.reports.acala;
+  const d = all.dash;
+  const lv = all.siraj.questions.level;
+  const ids = ctx.roster.students.map((student) => student.id);
+  const nameOf = (id: string) => ctx.roster.students.find((student) => student.id === id)?.displayName ?? "—";
+
+  if (ctx.reviews.length === 0) {
+    return (
+      <div className="overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-blue-50 p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
+        <div className="flex flex-wrap items-start gap-5">
+          <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-600 to-fuchsia-400 text-white shadow-lg">
+            <BrainCircuit className="h-8 w-8" />
+          </span>
+          <div className="max-w-3xl flex-1 space-y-3">
+            <h3 className="text-2xl font-bold text-gray-900">{m.emptyTitle}</h3>
+            <p className="leading-relaxed text-gray-700">{m.body}</p>
+            <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-violet-800">{m.needs}</p>
+          </div>
+        </div>
+        <ol className="mt-8 grid gap-4 md:grid-cols-3">
+          {m.steps.map((step, index) => (
+            <li key={step} className="rounded-2xl border border-violet-100 bg-white p-5">
+              <span className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-700">
+                {index + 1}
+              </span>
+              <p className="text-sm font-medium text-gray-700">{step}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+
+  const domains = byDomain(ctx.reviews);
+  const counts = domainLevelCounts(ctx.reviews);
+  const means = studentDomainMeans(ctx.reviews, ids).filter((row) => row.count > 0);
+  const groups = supportGroups(means);
+  const judged = domains.filter((row) => row.percent !== null);
+  const strongest = judged.length ? judged.reduce((a, b) => ((b.percent ?? 0) > (a.percent ?? 0) ? b : a)) : null;
+  const weakest = judged.length ? judged.reduce((a, b) => ((b.percent ?? 100) < (a.percent ?? 100) ? b : a)) : null;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.1fr_1fr]">
+        <Panel title={m.profile} aside={<Source text={m.source} />}>
+          <div className="flex flex-col items-center gap-4 md:flex-row md:items-center">
+            <Radar values={domains.map((row) => ({ label: d.domainNames[row.domain], value: row.percent }))} />
+            <ul className="w-full space-y-3 text-sm">
+              {strongest && weakest && strongest.domain !== weakest.domain ? (
+                <>
+                  <li className="rounded-2xl bg-green-50 px-4 py-3 text-green-900">{m.strongest(d.domainNames[strongest.domain], strongest.percent ?? 0)}</li>
+                  <li className="rounded-2xl bg-amber-50 px-4 py-3 text-amber-900">{m.weakest(d.domainNames[weakest.domain], weakest.percent ?? 0)}</li>
+                </>
+              ) : null}
+              <li className="rounded-2xl bg-violet-50 px-4 py-3 text-violet-900">{m.basis(ctx.reviews.length, means.length)}</li>
+              {domains.some((row) => row.percent === null) ? (
+                <li className="rounded-2xl bg-gray-50 px-4 py-3 text-gray-600">
+                  {m.missing(domains.filter((row) => row.percent === null).map((row) => d.domainNames[row.domain]).join("، "))}
+                </li>
+              ) : null}
+            </ul>
+          </div>
+        </Panel>
+
+        <Panel title={m.levelsByDomain}>
+          <ul className="space-y-4">
+            {counts.map((row) => (
+              <li key={row.domain} className="space-y-1.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-gray-700">{d.domainNames[row.domain]}</span>
+                  <span className="text-xs text-gray-400">{m.answers(row.total)}</span>
+                </div>
+                <div className="flex h-3 overflow-hidden rounded-full bg-gray-100">
+                  {row.total === 0
+                    ? null
+                    : ([4, 3, 2, 1] as const).map((level) =>
+                        row.levels[level] === 0 ? null : (
+                          <div
+                            key={level}
+                            title={`${lv[level]}: ${row.levels[level]}`}
+                            style={{ width: `${(row.levels[level] / row.total) * 100}%`, background: LEVEL_COLORS[level] }}
+                          />
+                        ),
+                      )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-3 text-xs text-gray-600">
+            {([4, 3, 2, 1] as const).map((level) => (
+              <span key={level} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: LEVEL_COLORS[level] }} />
+                {lv[level]}
+              </span>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title={m.groups} aside={<Users className="h-5 w-5 text-violet-500" />}>
+        {groups.length === 0 ? (
+          <p className="py-4 text-center text-sm text-gray-500">{m.groupsNone}</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {groups.map((group) => (
+              <div key={group.domain} className="space-y-2 rounded-2xl border border-amber-100 bg-amber-50/50 p-4">
+                <p className="font-bold text-amber-900">{d.domainNames[group.domain]}</p>
+                <p className="text-xs text-gray-600">{m.groupNote(group.studentIds.length)}</p>
+                <p className="text-sm leading-relaxed text-gray-800">{group.studentIds.map(nameOf).join("، ")}</p>
+                <p className="text-xs text-amber-800">{m.groupAction[group.domain]}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Panel title={m.matrix}>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="text-xs text-gray-500">
+              <tr>
+                <th className="py-2 text-start font-semibold">{d.supportHead.student}</th>
+                {DOMAINS.map((domain: Domain) => (
+                  <th key={domain} className="px-2 py-2 text-center font-semibold">
+                    {d.domainNames[domain]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {means
+                .sort((a, b) => nameOf(a.studentId).localeCompare(nameOf(b.studentId), "ar"))
+                .map((row) => (
+                  <tr key={row.studentId}>
+                    <td className="py-2 font-semibold text-gray-800">{nameOf(row.studentId)}</td>
+                    {DOMAINS.map((domain) => {
+                      const mean = row.means[domain];
+                      return (
+                        <td key={domain} className="px-2 py-2 text-center">
+                          {mean === null ? (
+                            <span className={`inline-block rounded-lg px-3 py-1 ${cellTone(null)}`}>—</span>
+                          ) : (
+                            <LevelBadge level={Math.min(4, Math.max(1, Math.round(mean))) as 1 | 2 | 3 | 4} />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-gray-500">{m.matrixNote}</p>
+      </Panel>
+    </div>
+  );
+}
+
+/** A five-axis radar of percentages (0–100); a missing value sits at the centre and is drawn dashed. */
+function Radar({ values }: { values: { label: string; value: number | null }[] }) {
+  const size = 380;
+  const c = size / 2;
+  const r = 100;
+  const n = values.length;
+  const point = (i: number, k: number) => {
+    const angle = -Math.PI / 2 - (i * 2 * Math.PI) / n;
+    return [c + Math.cos(angle) * r * k, c + Math.sin(angle) * r * k] as const;
+  };
+  const ring = (k: number) => values.map((_, i) => point(i, k).join(",")).join(" ");
+  const shape = values.map((v, i) => point(i, (v.value ?? 0) / 100).join(",")).join(" ");
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className="h-80 w-80 shrink-0" role="img" aria-label={values.map((v) => `${v.label} ${v.value ?? "—"}%`).join("، ")}>
+      {[0.25, 0.5, 0.75, 1].map((k) => (
+        <polygon key={k} points={ring(k)} fill="none" stroke="#e5e7eb" strokeWidth={1} />
+      ))}
+      {values.map((_, i) => {
+        const [x, y] = point(i, 1);
+        return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="#e5e7eb" />;
+      })}
+      <polygon points={shape} fill="rgba(124,58,237,0.22)" stroke="#7c3aed" strokeWidth={2.5} strokeLinejoin="round" />
+      {values.map((v, i) => {
+        const [x, y] = point(i, (v.value ?? 0) / 100);
+        return <circle key={i} cx={x} cy={y} r={4} fill={v.value === null ? "#d1d5db" : "#7c3aed"} />;
+      })}
+      {values.map((v, i) => {
+        const [x, y] = point(i, 1.32);
+        return (
+          <text key={i} x={x} y={y} textAnchor="middle" className="fill-gray-700" style={{ fontSize: 11, fontWeight: 700 }}>
+            <tspan x={x} dy={0}>
+              {v.label.length > 14 ? v.label.split(" ").slice(0, 2).join(" ") : v.label}
+            </tspan>
+            {v.label.length > 14 ? (
+              <tspan x={x} dy={13}>
+                {v.label.split(" ").slice(2).join(" ")}
+              </tspan>
+            ) : null}
+            <tspan x={x} dy={14} className="fill-violet-700">
+              {v.value === null ? "—" : `${v.value}%`}
+            </tspan>
+          </text>
+        );
+      })}
+    </svg>
+  );
+}

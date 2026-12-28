@@ -98,3 +98,36 @@ export function levelCounts(levels: ReturnType<typeof studentLevels>) {
   const count = (level: ReviewLevel) => levels.filter((row) => row.level === level).length;
   return { 4: count(4), 3: count(3), 2: count(2), 1: count(1), none: levels.filter((row) => row.level === null).length };
 }
+
+const domainOfRow = (row: ClassReview): Domain | null => row.domain ?? domainOf(row.skill);
+
+/** Each student's mean teacher level in each domain (null where they have no reviewed answer there). */
+export function studentDomainMeans(reviews: readonly ClassReview[], studentIds: readonly string[]) {
+  return studentIds.map((studentId) => {
+    const mine = reviews.filter((row) => row.studentId === studentId);
+    const means = Object.fromEntries(
+      DOMAINS.map((domain) => {
+        const rows = mine.filter((row) => domainOfRow(row) === domain);
+        return [domain, rows.length === 0 ? null : rows.reduce((sum, row) => sum + row.level, 0) / rows.length];
+      }),
+    ) as Record<Domain, number | null>;
+    return { studentId, means, count: mine.length };
+  });
+}
+
+/** How the teacher's levels fall in each domain. */
+export function domainLevelCounts(reviews: readonly ClassReview[]) {
+  return DOMAINS.map((domain) => {
+    const rows = reviews.filter((row) => domainOfRow(row) === domain);
+    const count = (level: ReviewLevel) => rows.filter((row) => row.level === level).length;
+    return { domain, total: rows.length, levels: { 4: count(4), 3: count(3), 2: count(2), 1: count(1) } };
+  });
+}
+
+/** Support groups: per domain, the students whose mean there is below "meets" (under 2.5). */
+export function supportGroups(means: ReturnType<typeof studentDomainMeans>) {
+  return DOMAINS.map((domain) => ({
+    domain,
+    studentIds: means.filter((row) => row.means[domain] !== null && (row.means[domain] ?? 4) < 2.5).map((row) => row.studentId),
+  })).filter((group) => group.studentIds.length > 0);
+}

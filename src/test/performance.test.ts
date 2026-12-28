@@ -38,3 +38,18 @@ describe("class performance from teacher reviews", () => {
     ]);
   });
 });
+
+import { domainLevelCounts, studentDomainMeans, supportGroups } from "../lib/performance";
+describe("ACALA tab helpers", () => {
+  const reviews = [r("s1", 4, "الفكرة الرئيسة"), r("s2", 1, "التفسير"), r("s2", 2, "التفسير"), { ...r("s1", 2, "مهارة أخرى"), domain: "language" as const }];
+  it("uses the question's stored domain before the skill", () => {
+    const means = studentDomainMeans(reviews, ["s1", "s2"]);
+    expect(means[0]?.means.language).toBe(2);
+    expect(means[1]?.means.analysis).toBe(1.5);
+    expect(supportGroups(means)).toEqual([
+      { domain: "analysis", studentIds: ["s2"] },
+      { domain: "language", studentIds: ["s1"] },
+    ]);
+    expect(domainLevelCounts(reviews).find((row) => row.domain === "analysis")).toEqual({ domain: "analysis", total: 2, levels: { 4: 0, 3: 0, 2: 1, 1: 1 } });
+  });
+});

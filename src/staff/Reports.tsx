@@ -691,31 +691,4 @@ export function ReadingTab({ ctx }: { ctx: ReportContext }) {
 
 /* ---------- 04 ACALA ---------- */
 
-export function AcalaTab() {
-  const m = useMessages().staff.reports.acala;
-  return (
-    <div className="overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-blue-50 p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-      <div className="flex flex-wrap items-start gap-5">
-        <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-violet-600 to-fuchsia-400 text-white shadow-lg">
-          <BrainCircuit className="h-8 w-8" />
-        </span>
-        <div className="max-w-3xl flex-1 space-y-3">
-          <h3 className="text-2xl font-bold text-gray-900">{m.title}</h3>
-          <p className="leading-relaxed text-gray-700">{m.body}</p>
-          <p className="rounded-2xl bg-white/70 px-4 py-3 text-sm text-violet-800">{m.needs}</p>
-        </div>
-      </div>
-      <ol className="mt-8 grid gap-4 md:grid-cols-3">
-        {m.steps.map((step, index) => (
-          <li key={step} className="rounded-2xl border border-violet-100 bg-white p-5">
-            <span className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-700">
-              {index + 1}
-            </span>
-            <p className="text-sm font-medium text-gray-700">{step}</p>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
 

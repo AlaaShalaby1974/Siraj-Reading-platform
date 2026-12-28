@@ -17,6 +17,7 @@ import {
   Flag,
   Home,
   Library,
+  Lock,
   Lightbulb,
   MessageSquareText,
   Play,
@@ -29,8 +30,6 @@ import type { ReactNode } from "react";
 import { Ring } from "@/components/stats";
 import { Card, Spinner } from "@/components/ui";
 import { LevelBadge } from "@/components/Level";
-import { BadgeArt } from "@/components/BadgeArt";
-import type { BadgeEmblem } from "@/components/BadgeArt";
 import { classEventsQueryOptions, studentClassQueryOptions, studentHomeQueryOptions, studentLibraryQueryOptions, studentResultsQueryOptions } from "@/lib/data";
 import type { SirajAssignment, SirajText, StudentSession } from "@/lib/domain";
 import { useMessages } from "@/lib/messages";
@@ -61,14 +60,6 @@ const NAV: { view: View; icon: typeof Home }[] = [
   { view: "challenges", icon: Flag },
 ];
 
-const BADGE_EMBLEM: Record<Badge, BadgeEmblem> = {
-  first: "book",
-  active: "flame",
-  challenge: "trophy",
-  explorer: "compass",
-  answers: "speech",
-  bookworm: "books",
-};
 
 const shortDate = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
 
@@ -482,7 +473,20 @@ function BadgeTile({ badge, earned, compact = false }: { badge: Badge; earned: b
   const m = useMessages().siraj.student;
   return (
     <div className="flex flex-col items-center gap-1.5">
-      <BadgeArt emblem={BADGE_EMBLEM[badge]} earned={earned} size={compact ? 84 : 104} />
+      <span className="relative">
+        <img
+          src={`/badges/${badge}.webp`}
+          alt=""
+          className={`${compact ? "h-24 w-24" : "h-28 w-28"} object-contain ${
+            earned ? "drop-shadow-[0_8px_10px_rgba(76,29,149,0.35)]" : "opacity-60 grayscale"
+          }`}
+        />
+        {earned ? null : (
+          <span className="absolute bottom-3 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-white shadow">
+            <Lock className="h-4 w-4 text-gray-500" />
+          </span>
+        )}
+      </span>
       <span className={`text-sm font-bold ${earned ? "text-indigo-950" : "text-gray-400"}`}>{m.badgeNames[badge]}</span>
     </div>
   );

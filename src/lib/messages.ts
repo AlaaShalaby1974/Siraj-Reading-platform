@@ -154,7 +154,8 @@ export const ar = {
       saveReview: "حفظ التقييم",
       reviewSaved: "حُفظ التقييم.",
       release: "نشر النتائج للطلاب",
-      releaseConfirm: (pending: number) =>
+      releaseNeedsReview: "اعتمد تقييم إجابة واحدة على الأقل قبل نشر النتائج.",
+        releaseConfirm: (pending: number) =>
         pending === 0
           ? "نشر النتائج؟ سيرى الطلاب تقييمك، ولن تتغير الإجابات ولا التقييمات بعد ذلك."
           : `بقيت ${pending} إجابة بلا تقييم معتمد، ولن يرى أصحابها تقييمًا لها. نشر النتائج على أي حال؟`,

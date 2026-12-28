@@ -72,7 +72,8 @@ export function AnswersModal({
           <button
             type="button"
             className={`${primaryButton} !py-2 text-sm`}
-            disabled={release.isPending}
+            disabled={release.isPending || pending.length === sheet.answers.length}
+            title={pending.length === sheet.answers.length ? m.releaseNeedsReview : undefined}
             onClick={() => void ask(m.releaseConfirm(pending.length)).then((ok) => ok && release.mutate({ assignmentId: assignment.id }))}
           >
             <Send className="me-1 inline h-4 w-4" />

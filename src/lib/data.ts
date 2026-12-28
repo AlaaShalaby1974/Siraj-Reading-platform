@@ -720,3 +720,14 @@ export const studentResultsQueryOptions = (studentId: string) =>
     },
     staleTime: 15_000,
   });
+
+/** The student's own class (RLS shows a student only the classes they are in). */
+export const studentClassQueryOptions = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["siraj-student-class", workspaceId],
+    queryFn: async () => {
+      const result = await supabase.from("class_groups").select("name, grade_label").eq("workspace_id", workspaceId).is("archived_at", null).limit(1);
+      return result.error ? null : (result.data?.[0] ?? null);
+    },
+    staleTime: 300_000,
+  });

@@ -14,13 +14,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Compass,
   Flag,
-  Flame,
   Home,
   Library,
   Lightbulb,
-  Lock,
   MessageSquareText,
   Play,
   Star,
@@ -32,7 +29,9 @@ import type { ReactNode } from "react";
 import { Ring } from "@/components/stats";
 import { Card, Spinner } from "@/components/ui";
 import { LevelBadge } from "@/components/Level";
-import { classEventsQueryOptions, studentHomeQueryOptions, studentLibraryQueryOptions, studentResultsQueryOptions } from "@/lib/data";
+import { BadgeArt } from "@/components/BadgeArt";
+import type { BadgeEmblem } from "@/components/BadgeArt";
+import { classEventsQueryOptions, studentClassQueryOptions, studentHomeQueryOptions, studentLibraryQueryOptions, studentResultsQueryOptions } from "@/lib/data";
 import type { SirajAssignment, SirajText, StudentSession } from "@/lib/domain";
 import { useMessages } from "@/lib/messages";
 import { DOMAINS } from "@/lib/performance";
@@ -62,13 +61,13 @@ const NAV: { view: View; icon: typeof Home }[] = [
   { view: "challenges", icon: Flag },
 ];
 
-const BADGE_ICON: Record<Badge, typeof Home> = {
-  first: BookOpen,
-  active: Flame,
-  challenge: Trophy,
-  explorer: Compass,
-  answers: MessageSquareText,
-  bookworm: BookMarked,
+const BADGE_EMBLEM: Record<Badge, BadgeEmblem> = {
+  first: "book",
+  active: "flame",
+  challenge: "trophy",
+  explorer: "compass",
+  answers: "speech",
+  bookworm: "books",
 };
 
 const shortDate = (iso: string) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
@@ -142,7 +141,6 @@ function Shell({ student }: { student: StudentSession }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const data = useStudentData(student);
   const firstName = student.displayName.trim().split(/\s+/)[0] ?? student.displayName;
-  const rankName = m.rankNames[data.rank.rank - 1] ?? "";
 
   return (
     <div className="flex flex-col gap-6 py-6 lg:flex-row-reverse lg:items-start">
@@ -157,18 +155,6 @@ function Shell({ student }: { student: StudentSession }) {
               {view === "home" ? `${m.welcome(firstName)} 👋` : m.pageTitles[view]}
             </h1>
             <p className="text-lg text-gray-700">{m.welcomeLine}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-3 [text-shadow:none]">
-              <span className="flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-amber-700 shadow-sm">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
-                {data.points.toLocaleString("en")} {m.points}
-              </span>
-              <span className="flex items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-sm font-bold text-violet-800 shadow-sm">
-                {m.rank(data.rank.rank)} · {rankName}
-                <span className="h-2 w-20 overflow-hidden rounded-full bg-violet-100">
-                  <span className="block h-full rounded-full bg-gradient-to-l from-violet-600 to-indigo-500" style={{ width: `${data.rank.progress}%` }} />
-                </span>
-              </span>
-            </div>
           </div>
         </section>
 
@@ -494,18 +480,9 @@ function ChallengesPage({ data }: { data: Data }) {
 
 function BadgeTile({ badge, earned, compact = false }: { badge: Badge; earned: boolean; compact?: boolean }) {
   const m = useMessages().siraj.student;
-  const Icon = BADGE_ICON[badge];
   return (
-    <div className="flex flex-col items-center gap-2">
-      <span
-        className={`relative flex items-center justify-center ${compact ? "h-20 w-[4.5rem]" : "h-24 w-20"} ${
-          earned ? "bg-gradient-to-b from-violet-700 to-indigo-900 text-amber-300 shadow-lg" : "bg-gray-100 text-gray-300"
-        }`}
-        style={{ clipPath: "polygon(50% 0, 100% 15%, 100% 65%, 50% 100%, 0 65%, 0 15%)" }}
-      >
-        <Icon className={compact ? "h-8 w-8" : "h-10 w-10"} />
-        {earned ? null : <Lock className="absolute bottom-3 h-3.5 w-3.5 text-gray-400" />}
-      </span>
+    <div className="flex flex-col items-center gap-1.5">
+      <BadgeArt emblem={BADGE_EMBLEM[badge]} earned={earned} size={compact ? 84 : 104} />
       <span className={`text-sm font-bold ${earned ? "text-indigo-950" : "text-gray-400"}`}>{m.badgeNames[badge]}</span>
     </div>
   );
@@ -549,5 +526,56 @@ function Arrow({ onClick, children }: { onClick: () => void; children: ReactNode
     <button type="button" onClick={onClick} className="shrink-0 rounded-full border border-violet-200 bg-white p-2 text-violet-600 shadow-sm hover:bg-violet-50">
       {children}
     </button>
+  );
+}
+
+/** The top bar for a signed-in student (the owner's design): name and class, reading points, and the
+ *  reader's rank with its progress. */
+export function StudentTopBar({ student }: { student: StudentSession }) {
+  return (
+    <Suspense fallback={null}>
+      <TopBar student={student} />
+    </Suspense>
+  );
+}
+
+function TopBar({ student }: { student: StudentSession }) {
+  const m = useMessages().siraj.student;
+  const data = useStudentData(student);
+  const { data: klass } = useSuspenseQuery(studentClassQueryOptions(student.workspaceId));
+  const rankName = m.rankNames[data.rank.rank - 1] ?? "";
+  return (
+    <div className="flex items-center gap-3 sm:gap-5">
+      <div className="hidden items-center gap-3 md:flex" title={m.pointsRule}>
+        <span className="flex flex-col items-start leading-tight">
+          <span className="text-sm font-bold text-gray-800">{m.rankLabel}</span>
+          <span className="mt-1 block h-2.5 w-36 overflow-hidden rounded-full bg-violet-100">
+            <span className="block h-full rounded-full bg-gradient-to-l from-violet-700 to-indigo-500" style={{ width: `${data.rank.progress}%` }} />
+          </span>
+          <span className="mt-0.5 text-[11px] text-gray-500">{rankName}</span>
+        </span>
+        <span className="relative flex h-11 w-11 items-center justify-center">
+          <Star className="absolute h-11 w-11 fill-amber-400 text-amber-500" />
+          <span className="relative text-sm font-extrabold text-indigo-950">{data.rank.rank}</span>
+        </span>
+      </div>
+      <span className="hidden h-8 w-px bg-gray-200 md:block" />
+      <div className="flex items-center gap-2" title={m.points}>
+        <span className="text-xl font-extrabold text-indigo-950">{data.points.toLocaleString("en")}</span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 shadow-inner">
+          <Star className="h-5 w-5 fill-white text-white" />
+        </span>
+      </div>
+      <span className="hidden h-8 w-px bg-gray-200 md:block" />
+      <div className="flex items-center gap-2">
+        <span className="flex flex-col items-start leading-tight">
+          <span className="text-base font-bold text-gray-900">{student.displayName}</span>
+          {klass ? <span className="text-xs text-gray-500">{klass.grade_label ? m.gradeLabel(klass.grade_label) : klass.name}</span> : null}
+        </span>
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-lg font-bold text-white shadow-md">
+          {student.displayName.trim().charAt(0)}
+        </span>
+      </div>
+    </div>
   );
 }

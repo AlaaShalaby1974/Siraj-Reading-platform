@@ -257,6 +257,8 @@ export const ar = {
         challenges: "التحديات",
       },
       points: "نقاط القراءة",
+      rankLabel: "رتبة القارئ",
+      gradeLabel: (grade: string) => `الصف ${grade}`,
       rank: (n: number) => `رتبة القارئ ${n}`,
       rankNames: ["قارئ مبتدئ", "قارئ ناشئ", "قارئ متمكن", "قارئ نشط", "قارئ متميز", "قارئ ماهر", "سفير القراءة", "نجم سراج"],
       toNext: (n: number) => `${n} نقطة إلى الرتبة التالية`,

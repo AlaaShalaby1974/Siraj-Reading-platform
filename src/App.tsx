@@ -16,6 +16,7 @@ import { supabase } from "./lib/supabase";
 import { StaffApp } from "./staff/StaffApp";
 import { ConfirmHost } from "./components/ui";
 import { FirstPassword } from "./student/StudentApp";
+import { StudentTopBar } from "./student/StudentShell";
 import { StudentApp } from "./student/StudentApp";
 
 export default function App() {
@@ -44,8 +45,8 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-orange-50 via-white to-blue-50 font-siraj text-gray-900" dir="rtl" lang="ar">
       <header className="sticky top-0 z-40 border-b border-orange-100 bg-white/90 shadow-sm backdrop-blur-lg">
         <div
-          className={`mx-auto flex h-20 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 ${
-            signedIn?.kind === "staff" ? "max-w-none" : "max-w-7xl"
+          className={`mx-auto flex h-20 items-center justify-between gap-3 ${
+            signedIn ? "max-w-none pe-4 ps-3 sm:pe-6 lg:ps-4" : "max-w-7xl px-4 sm:px-6 lg:px-8"
           }`}
         >
           <button type="button" onClick={() => setPage("home")} className="flex items-center gap-3 transition-opacity hover:opacity-80">
@@ -80,7 +81,9 @@ export default function App() {
               </nav>
             ) : (
               <>
-                {name ? (
+                {signedIn.kind === "student" && signedIn.student ? (
+                  <StudentTopBar student={signedIn.student} />
+                ) : name ? (
                   <div className="hidden items-center gap-2 rounded-full bg-gradient-to-l from-orange-100 to-blue-100 px-4 py-2 sm:flex">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-blue-500 text-sm font-bold text-white">
                       {name.trim().charAt(0)}

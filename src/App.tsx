@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AboutUs } from "./components/AboutUs";
 import { Footer } from "./components/Footer";
+import { LegalView, useLegalPage } from "./components/Legal";
 import { Landing, LandingNav, SignInButton } from "./components/Landing";
 import { Logo } from "./components/Logo";
 import { SignIn } from "./components/SignIn";
@@ -24,6 +25,11 @@ export default function App() {
   const session = useQuery(sessionQueryOptions);
   const [page, setPage] = useState<"home" | "about">("home");
   const [signInOpen, setSignInOpen] = useState(false);
+  const [legal, closeLegal] = useLegalPage();
+  const goHome = () => {
+    if (legal) closeLegal();
+    setPage("home");
+  };
 
   // A sign-in, sign-out or password change elsewhere (another tab included) reads the session again;
   // signing out also forgets everything read under the previous person.
@@ -49,7 +55,7 @@ export default function App() {
             signedIn ? "max-w-none pe-4 ps-3 sm:pe-6 lg:ps-4" : "max-w-none px-5 sm:px-8 lg:px-10"
           }`}
         >
-          <button type="button" onClick={() => setPage("home")} className="flex items-center gap-3 transition-opacity hover:opacity-80">
+          <button type="button" onClick={goHome} className="flex items-center gap-3 transition-opacity hover:opacity-80">
             <Logo />
             <div className="text-start">
               <p className={`text-2xl font-bold ${gradientText}`}>{m.siraj.name}</p>
@@ -67,13 +73,13 @@ export default function App() {
           </button>
           <div className="flex items-center gap-4">
             {!signedIn ? (
-              page === "home" ? (
+              page === "home" && !legal ? (
                 <>
                   <LandingNav />
                   <SignInButton onClick={() => setSignInOpen(true)} />
                 </>
               ) : (
-                <button type="button" onClick={() => setPage("home")} className="text-sm font-bold text-violet-700 hover:underline">
+                <button type="button" onClick={goHome} className="text-sm font-bold text-violet-700 hover:underline">
                   {m.site.home}
                 </button>
               )
@@ -104,7 +110,9 @@ export default function App() {
       </header>
 
       <main className="flex-1">
-        {session.isPending ? (
+        {legal ? (
+          <LegalView page={legal} onBack={closeLegal} />
+        ) : session.isPending ? (
           <Spinner />
         ) : session.isError ? (
           <div className="mx-auto max-w-md px-4 py-16">
@@ -150,7 +158,17 @@ export default function App() {
           </>
         )}
       </main>
-      <Footer />
+      <Footer
+        onHome={
+          signedIn
+            ? undefined
+            : (section) => {
+                if (legal) closeLegal();
+                setPage("home");
+                window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+              }
+        }
+      />
       <ConfirmHost />
     </div>
   );

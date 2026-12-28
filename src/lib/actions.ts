@@ -203,7 +203,9 @@ export async function changeStudentPassword(input: { userId: string; password: s
 export async function evaluateAnswers(input: { assignmentId: string }): Promise<{ evaluated: number; more: boolean }> {
   const result = await supabase.functions.invoke("siraj-evaluate", { body: { assignmentId: input.assignmentId } });
   if (!result.error) {
-    const data = result.data as { evaluated?: number; more?: boolean };
+    const data = result.data as { evaluated?: number; more?: boolean; failures?: string[]; students?: number };
+    // Nothing evaluated but the engine failed: say so instead of looking like success.
+    if ((data.evaluated ?? 0) === 0 && (data.failures ?? []).length > 0) throw { code: `siraj.${data.failures?.[0]}`, message: "" };
     return { evaluated: data.evaluated ?? 0, more: data.more ?? false };
   }
   let code = "server_error";

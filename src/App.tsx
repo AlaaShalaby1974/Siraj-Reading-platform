@@ -14,6 +14,7 @@ import type { Session } from "./lib/domain";
 import { useMessages } from "./lib/messages";
 import { supabase } from "./lib/supabase";
 import { StaffApp } from "./staff/StaffApp";
+import { ConfirmHost } from "./components/ui";
 import { FirstPassword } from "./student/StudentApp";
 import { StudentApp } from "./student/StudentApp";
 
@@ -143,6 +144,7 @@ export default function App() {
         )}
       </main>
       <Footer />
+      <ConfirmHost />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /** Small building blocks in Siraj's look. */
 import { X } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 export const gradientText = "bg-gradient-to-l from-orange-600 to-blue-600 bg-clip-text text-transparent";
@@ -70,5 +71,49 @@ export function Modal({
         {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-6 py-4">{footer}</div> : null}
       </div>
     </div>
+  );
+}
+
+/* ---------- Confirmation (in the page, instead of the browser's blocking dialog) ---------- */
+
+type Ask = { message: string; resolve: (ok: boolean) => void };
+let showAsk: ((ask: Ask) => void) | null = null;
+
+/** Asks the person to confirm a step; resolves true on «تأكيد». */
+export function ask(message: string): Promise<boolean> {
+  return new Promise((resolve) => (showAsk ? showAsk({ message, resolve }) : resolve(window.confirm(message))));
+}
+
+/** Mounted once in the app: shows the questions `ask` sends. */
+export function ConfirmHost() {
+  const [current, setCurrent] = useState<Ask | null>(null);
+  useEffect(() => {
+    showAsk = setCurrent;
+    return () => {
+      showAsk = null;
+    };
+  }, []);
+  if (!current) return null;
+  const close = (ok: boolean) => {
+    current.resolve(ok);
+    setCurrent(null);
+  };
+  return (
+    <Modal
+      title="تأكيد"
+      onClose={() => close(false)}
+      footer={
+        <>
+          <button type="button" className={quietButton} onClick={() => close(false)}>
+            إلغاء
+          </button>
+          <button type="button" className={primaryButton} autoFocus onClick={() => close(true)}>
+            تأكيد
+          </button>
+        </>
+      }
+    >
+      <p className="leading-relaxed text-gray-700">{current.message}</p>
+    </Modal>
   );
 }

@@ -10,6 +10,7 @@ import { useMessages } from "@/lib/messages";
 import { useAction } from "@/lib/use-action";
 import { LevelBadge, LevelPicker } from "@/components/Level";
 import { Modal, inputClass, primaryButton, quietButton } from "@/components/ui";
+import { ask } from "@/components/ui";
 
 const key = (studentId: string, ordinal: number) => `${studentId}:${ordinal}`;
 
@@ -72,7 +73,7 @@ export function AnswersModal({
             type="button"
             className={`${primaryButton} !py-2 text-sm`}
             disabled={release.isPending}
-            onClick={() => window.confirm(m.releaseConfirm(pending.length)) && release.mutate({ assignmentId: assignment.id })}
+            onClick={() => void ask(m.releaseConfirm(pending.length)).then((ok) => ok && release.mutate({ assignmentId: assignment.id }))}
           >
             <Send className="me-1 inline h-4 w-4" />
             {m.release}

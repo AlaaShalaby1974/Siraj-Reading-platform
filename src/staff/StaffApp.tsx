@@ -88,6 +88,7 @@ import {
   primaryButton,
   quietButton,
 } from "@/components/ui";
+import { ask } from "@/components/ui";
 import { AnswersModal } from "./Answers";
 import { ContentPage, ReadingPage, SettingsPage } from "./Pages";
 import { LibraryEditorPage } from "./Library";
@@ -586,7 +587,7 @@ function ProgressTab({
                       className={quietButton}
                       disabled={reset.isPending}
                       onClick={() => {
-                        if (window.confirm(m.resetConfirm(student.displayName))) reset.mutate({ studentId: student.id });
+                        void ask(m.resetConfirm(student.displayName)).then((ok) => { if (ok) reset.mutate({ studentId: student.id }); });
                       }}
                     >
                       <KeyRound className="ms-0 me-1 inline h-4 w-4" />
@@ -683,7 +684,7 @@ function AssignmentsTab({
                       type="button"
                       className={quietButton}
                       disabled={archive.isPending}
-                      onClick={() => window.confirm(m.archiveConfirm) && archive.mutate({ assignmentId: assignment.id })}
+                      onClick={() => void ask(m.archiveConfirm).then((ok) => ok && archive.mutate({ assignmentId: assignment.id }))}
                     >
                       {m.archive}
                     </button>
@@ -693,7 +694,7 @@ function AssignmentsTab({
                       type="button"
                       className={`${quietButton} hover:border-red-300 hover:text-red-700`}
                       disabled={remove.isPending}
-                      onClick={() => window.confirm(m.deleteConfirm) && remove.mutate({ assignmentId: assignment.id })}
+                      onClick={() => void ask(m.deleteConfirm).then((ok) => ok && remove.mutate({ assignmentId: assignment.id }))}
                     >
                       {m.delete}
                     </button>

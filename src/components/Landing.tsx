@@ -2,7 +2,7 @@
  * The page before sign-in (the owner's second design, 28 Dec 2026). Every figure on it is true of the
  * platform; the library's size is not shown until it can be read from the library itself.
  */
-import { ArrowLeft, ChevronDown, PlayCircle, UserRound } from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, ChevronDown, Layers, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useMessages } from "@/lib/messages";
@@ -38,15 +38,14 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
               >
                 <UserRound className="h-5 w-5" />
                 {m.signIn}
-                <ArrowLeft className="h-4 w-4" />
-              </button>
+                </button>
               <button
                 type="button"
-                onClick={() => go("features")}
-                className="flex items-center gap-2 rounded-full border-2 border-violet-700 bg-white/90 px-6 py-2.5 text-lg font-bold text-indigo-950 shadow transition-transform hover:scale-[1.03]"
+                onClick={() => setRequesting(true)}
+                className="flex items-center gap-2 rounded-full bg-gradient-to-l from-amber-400 to-amber-300 px-6 py-2.5 text-lg font-bold text-indigo-950 shadow-lg transition-transform hover:scale-[1.03]"
               >
-                <PlayCircle className="h-5 w-5 text-violet-700" />
-                {m.learnMore}
+                <Pic name="school" className="h-6 w-6" />
+                {m.subscribe}
               </button>
             </div>
           </div>
@@ -54,35 +53,38 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
         <img src="/landing/hero-scene.webp" alt="" aria-hidden="true" className="h-56 w-full object-cover object-[0%_100%] sm:h-72 lg:hidden" />
       </section>
 
-      {/* Features */}
-      <section id="features" className="relative z-30 mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:mt-5 lg:px-8">
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Features, on the design's flowing lavender band */}
+      <section
+        id="features"
+        className="relative bg-[#f3ecfd] bg-[url('/landing/features-bg.webp')] bg-[length:100%_100%] bg-no-repeat px-4 pb-8 pt-5 sm:px-6 lg:-mt-1 lg:px-[10.5%] lg:pb-[1.6%] lg:pt-[1.2%]"
+      >
+        <div className="mx-auto grid max-w-[85rem] grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {m.features.map((feature, index) => {
             const icon = ["f-book", "f-bars", "f-brain", "f-layers"][index] ?? "f-book";
             return (
-              <div key={feature.title} className="space-y-2 rounded-3xl border border-violet-100 bg-white p-6 text-center shadow-[0_10px_30px_rgba(76,29,149,0.12)]">
-                <Pic name={icon} className="mx-auto h-16 w-16" />
-                <h3 className="text-lg font-extrabold text-indigo-950">{feature.title}</h3>
-                <p className="text-sm leading-relaxed text-gray-600">{feature.body}</p>
+              <div key={feature.title} className="space-y-1.5 rounded-3xl bg-white/95 px-5 py-5 text-center shadow-[0_8px_24px_rgba(76,29,149,0.12)]">
+                <Pic name={icon} className="mx-auto h-14 w-14" />
+                <h3 className="text-xl font-extrabold text-indigo-950">{feature.title}</h3>
+                <p className="leading-relaxed text-gray-700">{feature.body}</p>
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* Facts */}
-      <section className="mt-8 border-b border-violet-100 py-6">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-y-6 px-4 md:grid-cols-4 md:divide-x md:divide-x-reverse md:divide-violet-200">
+      {/* Facts on the purple patterned band */}
+      <section className="bg-[#4a0f8f] bg-[url('/landing/band.webp')] bg-[length:100%_100%] bg-no-repeat px-4 py-7 text-white lg:py-[2.1%]">
+        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-y-5 md:grid-cols-4 md:divide-x md:divide-x-reverse md:divide-white/25">
           {m.facts.map((fact, index) => {
-            const icon = ["s-book", "s-users", "s-layers", "s-growth"][index] ?? "s-book";
+            const Icon = [BookOpen, Users, Layers, BarChart3][index] ?? BookOpen;
             return (
               <div key={fact.label} className="flex items-center justify-center gap-3">
-                <Pic name={icon} className="h-12 w-12 shrink-0" />
+                <Icon className="h-11 w-11 shrink-0" strokeWidth={1.75} />
                 <div>
-                  <p className="text-3xl font-extrabold text-indigo-950">
+                  <p className="text-3xl font-extrabold leading-none">
                     <bdi dir="ltr">{fact.value}</bdi>
                   </p>
-                  <p className="text-sm text-gray-700">{fact.label}</p>
+                  <p className="mt-1 text-sm text-violet-100">{fact.label}</p>
                 </div>
               </div>
             );
@@ -91,12 +93,12 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       </section>
 
       {/* Audiences + steps */}
-      <section className="mx-auto max-w-[90rem] space-y-10 px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto grid max-w-[100rem] items-start gap-8 px-4 py-10 sm:px-6 lg:px-8 xl:grid-cols-[1.3fr_1fr]">
         <div id="about-siraj" className="space-y-5">
           <SectionHead icon="users-2">{m.forWhom}</SectionHead>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_1.25fr]">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {m.audiences.map((audience, index) => (
-              <div key={audience.title} className="flex items-end gap-4 overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50 to-white pe-5 ps-3 pt-3 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+              <div key={audience.title} className="flex items-end gap-3 overflow-hidden rounded-3xl bg-white pe-4 ps-3 pt-3 shadow-[0_8px_24px_rgba(76,29,149,0.12)]">
                 <img
                   src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
                   alt=""
@@ -108,13 +110,12 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
                 </div>
               </div>
             ))}
-            <img src="/landing/tablet.webp" alt="" aria-hidden="true" className="hidden h-full max-h-44 w-full rounded-3xl object-cover xl:block" />
           </div>
         </div>
 
-        <div id="schools" className="mx-auto max-w-4xl space-y-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+        <div id="schools" className="space-y-4">
           <SectionHead icon="school">{m.stepsTitle}</SectionHead>
-          <ol className="flex flex-col items-stretch gap-4 rounded-2xl border border-amber-200 bg-white p-4 sm:flex-row sm:items-start">
+          <ol className="flex flex-col items-stretch gap-4 rounded-3xl border-2 border-amber-300 bg-white p-5 shadow-[0_8px_24px_rgba(76,29,149,0.08)] sm:flex-row sm:items-start">
             {m.steps.map((step, index) => {
               const icon = ["card", "gear", "team"][index] ?? "card";
               return (

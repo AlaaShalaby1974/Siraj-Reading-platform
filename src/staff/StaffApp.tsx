@@ -80,6 +80,7 @@ import {
   primaryButton,
   quietButton,
 } from "@/components/ui";
+import { AnswersModal } from "./Answers";
 
 type Role = "admin" | "school_lead" | "teacher";
 
@@ -497,6 +498,7 @@ function AssignmentsTab({
   const s = all.staff.assign;
   const [assigning, setAssigning] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [answersOf, setAnswersOf] = useState<SirajAssignment | null>(null);
   const ids = roster.students.map((student) => student.id);
   const today = todayInDubai();
   const key = [["siraj-class", roster.klass.workspaceId, roster.klass.id]] as const;
@@ -540,6 +542,15 @@ function AssignmentsTab({
                   {assignment.note ? <p className="text-sm text-gray-600">{assignment.note}</p> : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {summary.completed > 0 ? (
+                    <button
+                      type="button"
+                      className={`${quietButton} border-violet-200 text-violet-700`}
+                      onClick={() => setAnswersOf(assignment)}
+                    >
+                      {all.siraj.questions.answers}
+                    </button>
+                  ) : null}
                   <button type="button" className={quietButton} onClick={() => setOpenId(openId === assignment.id ? null : assignment.id)}>
                     {openId === assignment.id ? m.hideProgress : m.showProgress}
                   </button>
@@ -600,6 +611,11 @@ function AssignmentsTab({
           );
         })
       )}
+      {answersOf ? (
+        <Suspense fallback={null}>
+          <AnswersModal assignment={answersOf} roster={roster} teaches={teaches} onClose={() => setAnswersOf(null)} />
+        </Suspense>
+      ) : null}
       {assigning ? (
         <Suspense fallback={null}>
           <AssignModal roster={roster} userId={userId} onClose={() => setAssigning(false)} />

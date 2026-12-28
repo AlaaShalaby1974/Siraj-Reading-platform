@@ -4,6 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import type {
+  AnswerSheet,
   ClassFreeReading,
   ClassRoster,
   ClassSummary,
@@ -11,6 +12,7 @@ import type {
   SchoolRole,
   Session,
   SirajAssignment,
+  ReviewLevel,
   SirajPage,
   SirajProgress,
   SirajStage,
@@ -418,4 +420,55 @@ export const classEventsQueryOptions = (workspaceId: string, studentIds: readonl
       }
     },
     staleTime: 30_000,
+  });
+
+/* ---------- Comprehension answers ---------- */
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The questions of an assignment's text with the answers the caller may see: a student their own (and
+ *  the teacher's reviews once released); staff the class's, with Claude's proposals. */
+export const answerSheetQueryOptions = (assignmentId: string, textId: string) =>
+  queryOptions({
+    queryKey: ["siraj-answers", assignmentId],
+    queryFn: async (): Promise<AnswerSheet> => {
+      const [questions, answers, reviews, ai, release] = await Promise.all([
+        supabase.from("siraj_text_questions").select("ordinal, skill, prompt").eq("text_id", textId).order("ordinal"),
+        supabase.from("siraj_answers").select("student_id, question_ordinal, answer, updated_at").eq("assignment_id", assignmentId),
+        supabase.from("siraj_answer_reviews").select("student_id, question_ordinal, level, comment").eq("assignment_id", assignmentId),
+        supabase.from("siraj_ai_reviews").select("student_id, question_ordinal, level, comment, answer_hash").eq("assignment_id", assignmentId),
+        supabase.from("siraj_result_releases").select("assignment_id").eq("assignment_id", assignmentId),
+      ]);
+      const answerRows = rows(answers);
+      const hashes = new Map(
+        await Promise.all(answerRows.map(async (row) => [`${row.student_id}:${row.question_ordinal}`, await sha256Hex(row.answer)] as const)),
+      );
+      return {
+        questions: rows(questions).map((row) => ({ ordinal: row.ordinal, skill: row.skill, prompt: row.prompt })),
+        answers: answerRows.map((row) => ({
+          studentId: row.student_id,
+          ordinal: row.question_ordinal,
+          answer: row.answer,
+          updatedAt: row.updated_at,
+        })),
+        reviews: rows(reviews).map((row) => ({
+          studentId: row.student_id,
+          ordinal: row.question_ordinal,
+          level: row.level as ReviewLevel,
+          comment: row.comment,
+        })),
+        aiReviews: (ai.error ? [] : (ai.data ?? [])).map((row) => ({
+          studentId: row.student_id,
+          ordinal: row.question_ordinal,
+          level: row.level as ReviewLevel,
+          comment: row.comment,
+          stale: hashes.get(`${row.student_id}:${row.question_ordinal}`) !== row.answer_hash,
+        })),
+        released: rows(release).length > 0,
+      };
+    },
+    staleTime: 10_000,
   });

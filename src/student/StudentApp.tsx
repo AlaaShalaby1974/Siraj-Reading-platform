@@ -15,13 +15,14 @@ import {
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { changeStudentPassword, saveFreeReading, saveReading } from "@/lib/actions";
+import { changeStudentPassword, saveAnswers, saveFreeReading, saveReading } from "@/lib/actions";
 import {
+  answerSheetQueryOptions,
   studentHomeQueryOptions,
   studentLibraryQueryOptions,
   textPagesQueryOptions,
 } from "@/lib/data";
-import type { SirajGenre, SirajProgress, SirajText, SirajTheme, StudentSession } from "@/lib/domain";
+import type { SirajAssignment, SirajGenre, SirajProgress, SirajText, SirajTheme, StudentSession } from "@/lib/domain";
 import {
   chapterAt,
   isOverdue,
@@ -37,7 +38,8 @@ import {
 } from "@/lib/siraj";
 import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
-import { Card, Spinner, SectionTitle, gradientText, primaryButton as primary, continueButton as cont } from "@/components/ui";
+import { Card, Modal, Spinner, SectionTitle, gradientText, inputClass, primaryButton as primary, continueButton as cont, quietButton } from "@/components/ui";
+import { LevelBadge } from "@/components/Level";
 import { Logo } from "@/components/Logo";
 import { KpiCard } from "@/components/stats";
 
@@ -216,6 +218,7 @@ function StudentAssignments({
   const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
   const live = assignments.filter((item) => item.archivedAt === null);
   const today = todayInDubai();
+  const [asking, setAsking] = useState<SirajAssignment | null>(null);
   return (
     <section className="mb-12">
       <SectionTitle>{m.tabs.assignments}</SectionTitle>
@@ -241,10 +244,27 @@ function StudentAssignments({
                 ) : null
               }
               note={assignment.note}
+              extra={
+                readingStatus(progressOf(assignment, student.studentId)) === "completed" ? (
+                  <button
+                    type="button"
+                    className="mt-2 w-full rounded-xl border-2 border-violet-200 bg-violet-50 px-4 py-2.5 font-semibold text-violet-700 transition-colors hover:bg-violet-100"
+                    onClick={() => setAsking(assignment)}
+                  >
+                    <Lightbulb className="me-2 inline h-4 w-4" />
+                    {all.questions.button}
+                  </button>
+                ) : null
+              }
             />
           ))}
         </div>
       )}
+      {asking ? (
+        <Suspense fallback={null}>
+          <StudentQuestions assignment={asking} student={student} onClose={() => setAsking(null)} />
+        </Suspense>
+      ) : null}
     </section>
   );
 }
@@ -369,12 +389,14 @@ function BookCard({
   onOpen,
   ribbon,
   note,
+  extra,
 }: {
   text: SirajText;
   progress: SirajProgress | undefined;
   onOpen: () => void;
   ribbon?: ReactNode;
   note?: string | null;
+  extra?: ReactNode;
 }) {
   const all = useMessages().siraj;
   const m = all.student;
@@ -426,6 +448,7 @@ function BookCard({
             </button>
           </div>
         )}
+        {extra}
       </div>
     </div>
   );
@@ -658,5 +681,113 @@ function Reader({
         </div>
       </div>
     </ReaderShell>
+  );
+}
+
+/* ---------- Comprehension questions ---------- */
+
+function StudentQuestions({
+  assignment,
+  student,
+  onClose,
+}: {
+  assignment: SirajAssignment;
+  student: StudentSession;
+  onClose: () => void;
+}) {
+  const m = useMessages().siraj.questions;
+  const { data: sheet } = useSuspenseQuery(answerSheetQueryOptions(assignment.id, assignment.text.id));
+  const mine = new Map(sheet.answers.filter((row) => row.studentId === student.studentId).map((row) => [row.ordinal, row]));
+  const reviews = new Map(sheet.reviews.filter((row) => row.studentId === student.studentId).map((row) => [row.ordinal, row]));
+  const [drafts, setDrafts] = useState<Record<number, string>>(() =>
+    Object.fromEntries(sheet.questions.map((question) => [question.ordinal, mine.get(question.ordinal)?.answer ?? ""])),
+  );
+  const save = useAction(saveAnswers, { invalidate: [["siraj-answers", assignment.id]], success: m.saved });
+  const answered = mine.size > 0;
+  const changed = sheet.questions.some((question) => (drafts[question.ordinal] ?? "").trim() !== (mine.get(question.ordinal)?.answer ?? ""));
+  const empty = sheet.questions.every((question) => (drafts[question.ordinal] ?? "").trim() === "");
+
+  return (
+    <Modal
+      title={m.title(assignment.text.title)}
+      onClose={onClose}
+      wide
+      footer={
+        sheet.released || sheet.questions.length === 0 ? (
+          <button type="button" className={quietButton} onClick={onClose}>
+            ✓
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={primary}
+            disabled={save.isPending || empty || !changed}
+            onClick={() =>
+              save.mutate({
+                workspaceId: student.workspaceId,
+                assignmentId: assignment.id,
+                studentId: student.studentId,
+                items: sheet.questions.map((question) => ({
+                  ordinal: question.ordinal,
+                  answer: drafts[question.ordinal] ?? "",
+                  exists: mine.has(question.ordinal),
+                  changed: (drafts[question.ordinal] ?? "").trim() !== (mine.get(question.ordinal)?.answer ?? ""),
+                })),
+              })
+            }
+          >
+            {save.isPending ? "…" : m.save}
+          </button>
+        )
+      }
+    >
+      {sheet.questions.length === 0 ? (
+        <p className="text-gray-600">{m.none}</p>
+      ) : (
+        <>
+          <p className={`rounded-xl px-4 py-3 text-sm ${sheet.released ? "bg-green-50 text-green-800" : answered ? "bg-blue-50 text-blue-800" : "bg-violet-50 text-violet-800"}`}>
+            {sheet.released ? m.released : answered ? m.waiting : m.intro}
+          </p>
+          <ol className="space-y-5">
+            {sheet.questions.map((question) => {
+              const review = reviews.get(question.ordinal);
+              return (
+                <li key={question.ordinal} className="space-y-2">
+                  <div className="flex items-start gap-2">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">
+                      {question.ordinal}
+                    </span>
+                    <p className="font-semibold leading-relaxed text-gray-900">{question.prompt}</p>
+                  </div>
+                  <textarea
+                    className={`${inputClass} min-h-[90px] text-base leading-relaxed`}
+                    value={drafts[question.ordinal] ?? ""}
+                    placeholder={m.placeholder}
+                    maxLength={2000}
+                    disabled={sheet.released}
+                    onChange={(event) => setDrafts((all) => ({ ...all, [question.ordinal]: event.target.value }))}
+                  />
+                  {sheet.released ? (
+                    review ? (
+                      <div className="space-y-1 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+                        <LevelBadge level={review.level} />
+                        {review.comment ? (
+                          <p className="text-sm leading-relaxed text-gray-700">
+                            <span className="font-semibold">{m.teacherNote}: </span>
+                            {review.comment}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-500">{m.noReview}</p>
+                    )
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+    </Modal>
   );
 }

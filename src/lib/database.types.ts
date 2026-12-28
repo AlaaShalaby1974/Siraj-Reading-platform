@@ -3923,6 +3923,150 @@ export type Database = {
           },
         ]
       }
+      siraj_ai_reviews: {
+        Row: {
+          answer_hash: string
+          assignment_id: string
+          comment: string
+          created_at: string
+          level: number
+          model: string
+          prompt_version: string
+          question_ordinal: number
+          student_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_hash: string
+          assignment_id: string
+          comment: string
+          created_at?: string
+          level: number
+          model: string
+          prompt_version: string
+          question_ordinal: number
+          student_id: string
+          workspace_id: string
+        }
+        Update: {
+          answer_hash?: string
+          assignment_id?: string
+          comment?: string
+          created_at?: string
+          level?: number
+          model?: string
+          prompt_version?: string
+          question_ordinal?: number
+          student_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_ai_reviews_assignment_id_student_id_question_ordinal_fkey"
+            columns: ["assignment_id", "student_id", "question_ordinal"]
+            isOneToOne: true
+            referencedRelation: "siraj_answers"
+            referencedColumns: [
+              "assignment_id",
+              "student_id",
+              "question_ordinal",
+            ]
+          },
+        ]
+      }
+      siraj_answer_reviews: {
+        Row: {
+          assignment_id: string
+          comment: string | null
+          level: number
+          question_ordinal: number
+          reviewed_at: string
+          reviewed_by: string
+          student_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          comment?: string | null
+          level: number
+          question_ordinal: number
+          reviewed_at?: string
+          reviewed_by: string
+          student_id: string
+          workspace_id: string
+        }
+        Update: {
+          assignment_id?: string
+          comment?: string | null
+          level?: number
+          question_ordinal?: number
+          reviewed_at?: string
+          reviewed_by?: string
+          student_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_answer_reviews_assignment_id_student_id_question_ord_fkey"
+            columns: ["assignment_id", "student_id", "question_ordinal"]
+            isOneToOne: true
+            referencedRelation: "siraj_answers"
+            referencedColumns: [
+              "assignment_id",
+              "student_id",
+              "question_ordinal",
+            ]
+          },
+        ]
+      }
+      siraj_answers: {
+        Row: {
+          answer: string
+          assignment_id: string
+          question_ordinal: number
+          student_id: string
+          submitted_at: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          assignment_id: string
+          question_ordinal: number
+          student_id: string
+          submitted_at?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          answer?: string
+          assignment_id?: string
+          question_ordinal?: number
+          student_id?: string
+          submitted_at?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_answers_workspace_id_assignment_id_fkey"
+            columns: ["workspace_id", "assignment_id"]
+            isOneToOne: false
+            referencedRelation: "siraj_assignments"
+            referencedColumns: ["workspace_id", "id"]
+          },
+          {
+            foreignKeyName: "siraj_answers_workspace_id_student_id_fkey"
+            columns: ["workspace_id", "student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
       siraj_assignments: {
         Row: {
           archived_at: string | null
@@ -4135,6 +4279,36 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "students"
             referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      siraj_result_releases: {
+        Row: {
+          assignment_id: string
+          released_at: string
+          released_by: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          released_at?: string
+          released_by: string
+          workspace_id: string
+        }
+        Update: {
+          assignment_id?: string
+          released_at?: string
+          released_by?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siraj_result_releases_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: true
+            referencedRelation: "siraj_assignments"
+            referencedColumns: ["id"]
           },
         ]
       }

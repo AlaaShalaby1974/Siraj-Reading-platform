@@ -120,3 +120,20 @@ export type StudentAccountStatus = {
 
 /** Returned once by the server when an account is created or its password reset, for printing. */
 export type StudentCredential = { studentId: string; displayName: string; username: string; password: string };
+
+/* ---------- Comprehension answers (step 20) ---------- */
+
+export type SirajQuestion = { ordinal: number; skill: string; prompt: string };
+/** 1 not yet, 2 approaching, 3 meets, 4 exceeds. A judgement of one answer, never of reading activity. */
+export type ReviewLevel = 1 | 2 | 3 | 4;
+export type SirajAnswer = { studentId: string; ordinal: number; answer: string; updatedAt: string };
+export type SirajReview = { studentId: string; ordinal: number; level: ReviewLevel; comment: string | null };
+/** Claude's proposal for one answer; staff only. */
+export type SirajAiReview = { studentId: string; ordinal: number; level: ReviewLevel; comment: string; stale: boolean };
+export type AnswerSheet = {
+  questions: SirajQuestion[];
+  answers: SirajAnswer[];
+  reviews: SirajReview[];
+  aiReviews: SirajAiReview[];
+  released: boolean;
+};

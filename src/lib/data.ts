@@ -659,3 +659,20 @@ export const classReviewsQueryOptions = (workspaceId: string, assignments: reado
     staleTime: 0,
     refetchOnMount: "always",
   });
+
+/** Which answers of the class's assignments exist (keys only), to count those awaiting the teacher. */
+export const classAnswerKeysQueryOptions = (workspaceId: string, assignmentIds: readonly string[]) =>
+  queryOptions({
+    queryKey: ["siraj-class-reviews", "answers", workspaceId, assignmentIds.join(",")],
+    queryFn: async () =>
+      assignmentIds.length === 0
+        ? []
+        : rows(
+            await supabase
+              .from("siraj_answers")
+              .select("assignment_id, student_id, question_ordinal")
+              .eq("workspace_id", workspaceId)
+              .in("assignment_id", [...assignmentIds]),
+          ),
+    staleTime: 0,
+  });

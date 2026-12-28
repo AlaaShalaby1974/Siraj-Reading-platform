@@ -223,12 +223,12 @@ function Shell({
           </picture>
           <div className="relative ms-0 flex min-h-[200px] flex-col justify-center gap-1.5 px-8 pb-8 pt-4 lg:justify-start lg:pb-0 lg:pt-4 lg:h-full lg:min-h-0 lg:w-fit lg:pe-28 lg:[text-shadow:0_0_10px_rgba(255,255,255,1),0_0_18px_rgba(255,255,255,0.9),0_0_3px_rgba(255,255,255,1)]">
             <p className="flex items-center gap-2 text-base font-semibold text-gray-700">
-              {m.hello(fullName)}
+              {view === "home" ? null : m.hello(fullName)}
               <span className="rounded-full bg-gradient-to-l from-amber-600 to-amber-500 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
             </p>
             <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-extrabold text-indigo-950 lg:text-2xl min-[1340px]:text-4xl">
               <PageIcon className="h-9 w-9 text-violet-600" />
-              {page.title}
+              {view === "home" ? all.dash.welcomeName(fullName.trim().replace(/^[\u064B-\u0652]+/, "").split(/\s+/)[0] ?? fullName) : page.title}
             </h1>
             <p className="whitespace-nowrap text-lg text-gray-600 lg:text-base min-[1340px]:text-lg">{page.subtitle(klass?.name ?? "—")}</p>
           </div>
@@ -296,6 +296,7 @@ function Shell({
               userId={userId}
               view={view}
               onOpen={(target) => setView(target)}
+              onAddStory={addStory}
               period={period}
               settings={(accounts) => (
                 <SettingsPage fullName={fullName} roleLabel={m.roles[role]} membership={membership} accounts={accounts} />
@@ -362,6 +363,7 @@ function ClassWorkspace({
   userId,
   view,
   onOpen,
+  onAddStory,
   period,
   settings,
 }: {
@@ -370,6 +372,7 @@ function ClassWorkspace({
   userId: string;
   view: View;
   onOpen: (view: View) => void;
+  onAddStory?: () => void;
   period: Period;
   settings: (accounts: ReactNode) => ReactNode;
 }) {
@@ -443,7 +446,8 @@ function ClassWorkspace({
     </div>
   );
 
-  if (view === "home") return <HomeView ctx={ctx} onOpen={onOpen} />;
+  if (view === "home")
+    return <HomeView ctx={ctx} workspaceId={klass.workspaceId} onOpen={onOpen} onExport={() => void exportExcel()} onAddStory={onAddStory} />;
   if (view === "students")
     return (
       <div className="space-y-4">

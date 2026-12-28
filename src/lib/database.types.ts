@@ -4369,6 +4369,7 @@ export type Database = {
       }
       siraj_text_questions: {
         Row: {
+          domain: string | null
           ordinal: number
           prompt: string
           skill: string
@@ -4376,12 +4377,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          domain?: string | null
           ordinal: number
           prompt: string
           skill: string
           text_id: string
         }
         Update: {
+          domain?: string | null
           ordinal?: number
           prompt?: string
           skill?: string
@@ -6443,3 +6446,4 @@ export const Constants = {
     },
   },
 } as const
+

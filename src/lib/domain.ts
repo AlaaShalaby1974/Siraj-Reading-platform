@@ -206,5 +206,6 @@ export type EditorDraft = {
   status: "draft" | "published";
   pages: { heading: string; body: string; imagePath: string | null; imageAlt: string }[];
   words: { word: string; meaning: string }[];
-  questions: { skill: string; prompt: string }[];
+  /** domain: one of the five reading domains (performance.ts DOMAINS), or "" when not set. */
+  questions: { skill: string; prompt: string; domain: string }[];
 };

@@ -476,10 +476,14 @@ export async function saveLibraryText(draft: EditorDraft): Promise<string> {
   await syncParts(
     "siraj_text_questions",
     textId,
-    "skill, prompt",
+    "skill, prompt, domain",
     draft.questions
       .filter((question) => question.prompt.trim() !== "")
-      .map((question) => ({ skill: question.skill.trim() || "فهم", prompt: question.prompt.trim() })),
+      .map((question) => ({
+        skill: question.skill.trim() || "فهم",
+        prompt: question.prompt.trim(),
+        domain: question.domain === "" ? null : question.domain,
+      })),
   );
   return textId;
 }

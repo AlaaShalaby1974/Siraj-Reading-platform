@@ -26,6 +26,7 @@ import type {
 } from "./domain";
 import type { ReadingEvent } from "./analytics";
 import type { ClassReview } from "./performance";
+import { isDomain } from "./performance";
 import { stageOfGrade } from "./siraj";
 import { libraryAssetUrl, supabase } from "./supabase";
 
@@ -601,7 +602,7 @@ export async function loadEditorDraft(textId: string): Promise<EditorDraft> {
       .single(),
     supabase.from("siraj_text_pages").select("ordinal, heading, body, image_path, image_alt").eq("text_id", textId).order("ordinal"),
     supabase.from("siraj_text_words").select("ordinal, word, meaning").eq("text_id", textId).order("ordinal"),
-    supabase.from("siraj_text_questions").select("ordinal, skill, prompt").eq("text_id", textId).order("ordinal"),
+    supabase.from("siraj_text_questions").select("ordinal, skill, prompt, domain").eq("text_id", textId).order("ordinal"),
   ]);
   if (text.error) throw text.error;
   const row = text.data;
@@ -619,7 +620,7 @@ export async function loadEditorDraft(textId: string): Promise<EditorDraft> {
     status: row.status as EditorDraft["status"],
     pages: rows(pages).map((p) => ({ heading: p.heading ?? "", body: p.body, imagePath: p.image_path, imageAlt: p.image_alt ?? "" })),
     words: rows(words).map((w) => ({ word: w.word, meaning: w.meaning })),
-    questions: rows(questions).map((q) => ({ skill: q.skill, prompt: q.prompt })),
+    questions: rows(questions).map((q) => ({ skill: q.skill, prompt: q.prompt, domain: isDomain(q.domain) ? q.domain : "" })),
   };
 }
 
@@ -640,7 +641,7 @@ export const classReviewsQueryOptions = (workspaceId: string, assignments: reado
           .eq("workspace_id", workspaceId)
           .in("assignment_id", assignments.map((row) => row.id))
           .then(rows),
-        supabase.from("siraj_text_questions").select("text_id, ordinal, skill").in("text_id", textIds).then(rows),
+        supabase.from("siraj_text_questions").select("text_id, ordinal, skill, domain").in("text_id", textIds).then(rows),
       ]);
       const textOf = (assignmentId: string) => assignments.find((row) => row.id === assignmentId)?.textId;
       return reviews.map((row) => ({
@@ -649,7 +650,10 @@ export const classReviewsQueryOptions = (workspaceId: string, assignments: reado
         ordinal: row.question_ordinal,
         level: row.level as ClassReview["level"],
         reviewedAt: row.reviewed_at,
-        skill: questions.find((q) => q.text_id === textOf(row.assignment_id) && q.ordinal === row.question_ordinal)?.skill ?? null,
+        ...(() => {
+          const question = questions.find((q) => q.text_id === textOf(row.assignment_id) && q.ordinal === row.question_ordinal);
+          return { skill: question?.skill ?? null, domain: isDomain(question?.domain) ? question.domain : null };
+        })(),
       }));
     },
     staleTime: 30_000,

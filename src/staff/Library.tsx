@@ -31,6 +31,7 @@ import type {
 import { useMessages } from "@/lib/messages";
 import { SIRAJ_GENRES, SIRAJ_STAGES, SIRAJ_THEMES } from "@/lib/siraj";
 import { libraryAssetUrl } from "@/lib/supabase";
+import { DOMAINS, domainOf } from "@/lib/performance";
 import { useAction } from "@/lib/use-action";
 import {
   Card,
@@ -560,19 +561,36 @@ function EditorForm({
                 {index + 1}
               </span>
               <div className="flex-1 space-y-2">
-                <input
-                  className={inputClass}
-                  placeholder={f.skill}
-                  maxLength={60}
-                  value={question.skill}
-                  onChange={(e) =>
-                    update({
-                      questions: draft.questions.map((q, i) =>
-                        i === index ? { ...q, skill: e.target.value } : q,
-                      ),
-                    })
-                  }
-                />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    className={inputClass}
+                    placeholder={f.skill}
+                    maxLength={60}
+                    value={question.skill}
+                    onChange={(e) =>
+                      update({
+                        questions: draft.questions.map((q, i) =>
+                          i === index ? { ...q, skill: e.target.value, domain: q.domain || (domainOf(e.target.value) ?? "") } : q,
+                        ),
+                      })
+                    }
+                  />
+                  <select
+                    className={inputClass}
+                    aria-label={f.domain}
+                    value={question.domain}
+                    onChange={(e) =>
+                      update({ questions: draft.questions.map((q, i) => (i === index ? { ...q, domain: e.target.value } : q)) })
+                    }
+                  >
+                    <option value="">{f.noDomain}</option>
+                    {DOMAINS.map((domain) => (
+                      <option key={domain} value={domain}>
+                        {all.dash.domainNames[domain]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <textarea
                   className={`${inputClass} min-h-20`}
                   placeholder={f.prompt}
@@ -602,7 +620,7 @@ function EditorForm({
             className={`${quietButton} flex items-center gap-1`}
             onClick={() =>
               update({
-                questions: [...draft.questions, { skill: "", prompt: "" }],
+                questions: [...draft.questions, { skill: "", prompt: "", domain: "" }],
               })
             }
           >

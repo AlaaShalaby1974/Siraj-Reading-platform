@@ -12,13 +12,16 @@ export type ClassReview = {
   reviewedAt: string;
   /** The question's skill as written on the question, e.g. "الفكرة الرئيسة". */
   skill: string | null;
+  /** The question's domain as the platform editor set it (step 22); else read from the skill. */
+  domain?: Domain | null;
 };
 
 export const DOMAINS = ["comprehension", "analysis", "critical", "writing", "language"] as const;
 export type Domain = (typeof DOMAINS)[number];
+export const isDomain = (value: unknown): value is Domain => DOMAINS.includes(value as Domain);
 
-/** Provisional grouping of the questions' skills into the five reading domains, until each question
- *  carries its domain in the database. A skill not listed here is left out of the domain bars. */
+/** The skills' usual domains: used for questions that have no domain set, and to suggest one in the
+ *  editor. A skill not listed here is left out of the domain bars. */
 const SKILL_DOMAIN: Record<string, Domain> = {
   "فهم مباشر": "comprehension",
   "تحديد التفاصيل": "comprehension",
@@ -45,6 +48,7 @@ const SKILL_DOMAIN: Record<string, Domain> = {
 };
 
 export const domainOf = (skill: string | null): Domain | null => (skill ? SKILL_DOMAIN[skill.trim()] ?? null : null);
+const domainOfReview = (row: ClassReview): Domain | null => row.domain ?? domainOf(row.skill);
 
 /** Share of answers the teacher judged "meets" or "exceeds" (level 3 or 4), as a whole percent. */
 export function meetsPercent(reviews: readonly ClassReview[]): number | null {
@@ -54,7 +58,7 @@ export function meetsPercent(reviews: readonly ClassReview[]): number | null {
 
 export function byDomain(reviews: readonly ClassReview[]): { domain: Domain; percent: number | null; count: number }[] {
   return DOMAINS.map((domain) => {
-    const mine = reviews.filter((row) => domainOf(row.skill) === domain);
+    const mine = reviews.filter((row) => domainOfReview(row) === domain);
     return { domain, percent: meetsPercent(mine), count: mine.length };
   });
 }

@@ -2,17 +2,20 @@
  * The page before sign-in (the owner's second design, 28 Dec 2026). Every figure on it is true of the
  * platform; the library's size is not shown until it can be read from the library itself.
  */
-import { ArrowLeft, BarChart3, BookOpen, BrainCircuit, ChevronDown, FileText, Layers, Library, School, Settings2, UserRound, Users } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useMessages } from "@/lib/messages";
+import { SchoolRequestModal } from "./SchoolRequestForm";
 
 const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 export function Landing() {
   const m = useMessages().landing;
+  const [requesting, setRequesting] = useState(false);
   return (
     <div className="overflow-x-clip">
+      {requesting ? <SchoolRequestModal onClose={() => setRequesting(false)} /> : null}
       {/* Hero */}
       <section id="top" className="relative overflow-hidden bg-violet-100">
         <img src="/landing/skyline.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[30%_center]" />
@@ -35,10 +38,10 @@ export function Landing() {
             <div className="flex flex-wrap gap-4">
               <button
                 type="button"
-                onClick={() => go("schools")}
+                onClick={() => setRequesting(true)}
                 className="flex items-center gap-2 rounded-2xl bg-gradient-to-l from-amber-400 to-amber-300 px-7 py-3.5 text-lg font-bold text-indigo-950 shadow-xl transition-transform hover:scale-[1.03]"
               >
-                <School className="h-5 w-5" />
+                <Pic name="school" className="h-7 w-7" />
                 {m.subscribe}
               </button>
               <button
@@ -64,10 +67,10 @@ export function Landing() {
       <section id="features" className="relative z-30 mx-auto -mt-16 max-w-7xl px-4 sm:px-6 lg:-mt-24 lg:px-8">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {m.features.map((feature, index) => {
-            const Icon = [Library, BarChart3, BrainCircuit, Layers][index] ?? Library;
+            const icon = ["f-book", "f-bars", "f-brain", "f-layers"][index] ?? "f-book";
             return (
               <div key={feature.title} className="space-y-2 rounded-3xl border border-violet-100 bg-white p-6 text-center shadow-[0_10px_30px_rgba(76,29,149,0.12)]">
-                <Icon className="mx-auto h-10 w-10 text-violet-600" />
+                <Pic name={icon} className="mx-auto h-16 w-16" />
                 <h3 className="text-lg font-extrabold text-indigo-950">{feature.title}</h3>
                 <p className="text-sm leading-relaxed text-gray-600">{feature.body}</p>
               </div>
@@ -80,10 +83,10 @@ export function Landing() {
       <section className="mt-12 bg-gradient-to-l from-[#4c1d95] via-[#5b21b6] to-[#4c1d95] py-8 text-white">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 md:grid-cols-4">
           {m.facts.map((fact, index) => {
-            const Icon = [BookOpen, Users, Layers, BarChart3][index] ?? BookOpen;
+            const icon = ["s-book", "s-users", "s-layers", "s-growth"][index] ?? "s-book";
             return (
               <div key={fact.label} className="flex items-center justify-center gap-3">
-                <Icon className="h-10 w-10 shrink-0 text-violet-200" />
+                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/95 shadow-md ring-2 ring-amber-300/70"><Pic name={icon} className="h-12 w-12" /></span>
                 <div>
                   <p className="text-3xl font-extrabold">
                     <bdi dir="ltr">{fact.value}</bdi>
@@ -99,35 +102,35 @@ export function Landing() {
       {/* Audiences + steps */}
       <section className="mx-auto grid max-w-[90rem] items-start gap-8 px-4 py-14 sm:px-6 xl:grid-cols-[1.45fr_1fr] lg:px-8">
         <div id="about-siraj" className="space-y-5">
-          <SectionHead icon={Users}>{m.forWhom}</SectionHead>
+          <SectionHead icon="users-2">{m.forWhom}</SectionHead>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {m.audiences.map((audience, index) => (
-              <div key={audience.title} className="flex items-center gap-4 rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
-                <img
-                  src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
-                  alt=""
-                  className="h-20 w-20 shrink-0 rounded-full shadow-md ring-4 ring-violet-100 xl:h-24 xl:w-24"
-                />
-                <div className="min-w-0">
+              <div key={audience.title} className="flex items-end justify-between gap-3 overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-l from-white to-violet-50 ps-5 pt-3 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+                <div className="min-w-0 flex-1 self-center pb-3 text-start">
                   <h3 className="text-lg font-extrabold text-violet-700">{audience.title}</h3>
                   <p className="text-sm leading-relaxed text-gray-700">{audience.body}</p>
                 </div>
+                <img
+                  src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
+                  alt=""
+                  className="h-28 w-auto shrink-0 object-contain object-bottom xl:h-32"
+                />
               </div>
             ))}
           </div>
         </div>
 
         <div id="schools" className="space-y-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
-          <SectionHead icon={School}>{m.stepsTitle}</SectionHead>
+          <SectionHead icon="school">{m.stepsTitle}</SectionHead>
           <ol className="flex flex-col items-stretch gap-4 rounded-2xl border border-amber-200 bg-white p-4 sm:flex-row sm:items-start">
             {m.steps.map((step, index) => {
-              const Icon = [FileText, Settings2, Users][index] ?? FileText;
+              const icon = ["card", "gear", "team"][index] ?? "card";
               return (
                 <li key={step.title} className="contents">
                   {index > 0 ? <ArrowLeft className="mx-auto mt-6 hidden h-6 w-6 shrink-0 text-violet-500 sm:block" aria-hidden="true" /> : null}
                   <div className="flex-1 space-y-1.5 text-center">
                     <span className="relative mx-auto block w-fit">
-                      <Icon className="h-11 w-11 text-violet-600" />
+                      <Pic name={icon} className="h-14 w-14" />
                       <span className="absolute -top-3 -end-4 flex h-7 w-7 items-center justify-center rounded-full bg-violet-700 text-sm font-bold text-white shadow">
                         {index + 1}
                       </span>
@@ -139,13 +142,21 @@ export function Landing() {
               );
             })}
           </ol>
+          <button
+            type="button"
+            onClick={() => setRequesting(true)}
+            className="mx-auto flex items-center gap-2 rounded-2xl bg-gradient-to-l from-amber-400 to-amber-300 px-6 py-3 font-bold text-indigo-950 shadow-md transition-transform hover:scale-[1.03]"
+          >
+            <Pic name="school" className="h-6 w-6" />
+            {m.contactCta}
+          </button>
           <p className="text-center text-sm text-gray-600">{m.contactNote}</p>
         </div>
       </section>
 
       {/* FAQ */}
       <section id="faq" className="mx-auto max-w-4xl space-y-4 px-4 pb-14 sm:px-6">
-        <SectionHead icon={FileText}>{m.faqTitle}</SectionHead>
+        <SectionHead icon="checklist">{m.faqTitle}</SectionHead>
         {m.faq.map((item) => (
           <Faq key={item.q} q={item.q} a={item.a} />
         ))}
@@ -154,10 +165,15 @@ export function Landing() {
   );
 }
 
-function SectionHead({ icon: Icon, children }: { icon: typeof Users; children: ReactNode }) {
+/** One of the design's purple-and-gold icons (public/icons). */
+function Pic({ name, className }: { name: string; className: string }) {
+  return <img src={`/icons/${name}.webp`} alt="" aria-hidden="true" className={`object-contain ${className}`} />;
+}
+
+function SectionHead({ icon, children }: { icon: string; children: ReactNode }) {
   return (
     <h2 className="flex items-center gap-3 text-2xl font-extrabold text-indigo-950 sm:text-3xl">
-      <Icon className="h-8 w-8 text-violet-600" />
+      <Pic name={icon} className="h-10 w-10" />
       {children}
     </h2>
   );

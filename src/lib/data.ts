@@ -22,6 +22,7 @@ import type {
   StudentSession,
   EditorDraft,
   EditorText,
+  SchoolRequest,
   TeamData,
 } from "./domain";
 import type { ReadingEvent } from "./analytics";
@@ -730,4 +731,34 @@ export const studentClassQueryOptions = (workspaceId: string) =>
       return result.error ? null : (result.data?.[0] ?? null);
     },
     staleTime: 300_000,
+  });
+
+/** Schools' requests from the public page, newest first (the platform editor only). */
+export const schoolRequestsQueryOptions = () =>
+  queryOptions({
+    queryKey: ["siraj-school-requests"],
+    staleTime: 0,
+    refetchOnMount: "always",
+    queryFn: async (): Promise<SchoolRequest[]> => {
+      const { data, error } = await supabase
+        .from("siraj_school_requests")
+        .select("id, school_name, contact_name, job_title, email, phone, emirate, students_count, message, status, notes, created_at")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return (data ?? []).map((r) => ({
+        id: r.id,
+        schoolName: r.school_name,
+        contactName: r.contact_name,
+        jobTitle: r.job_title,
+        email: r.email,
+        phone: r.phone,
+        emirate: r.emirate,
+        studentsCount: r.students_count,
+        message: r.message,
+        status: r.status as SchoolRequest["status"],
+        notes: r.notes,
+        createdAt: r.created_at,
+      }));
+    },
   });

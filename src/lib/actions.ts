@@ -1,5 +1,5 @@
 /** Every write Siraj makes. The database checks each one again (roles, the student-data gate). */
-import type { EditorDraft, ReviewLevel, SirajAiReview, StaffCredential, StaffRole, StudentCredential } from "./domain";
+import type { EditorDraft, SchoolRequest, SchoolRequestForm, ReviewLevel, SirajAiReview, StaffCredential, StaffRole, StudentCredential } from "./domain";
 import { batches, signInAddress } from "./siraj";
 import { supabase } from "./supabase";
 
@@ -519,4 +519,32 @@ export async function uploadLibraryImage(input: { textId: string; kind: "cover" 
   const uploaded = await supabase.storage.from("library").upload(name, blob, { contentType: "image/webp", upsert: false });
   if (uploaded.error) throw uploaded.error;
   return `library/${name}`;
+}
+
+/** Sends a school's request from the public page: saved in the platform, then emailed to the owner. */
+export async function submitSchoolRequest(form: SchoolRequestForm): Promise<void> {
+  const result = await supabase.functions.invoke("siraj-school-request", { body: form });
+  if (!result.error) return;
+  let code = "not_saved";
+  const context = (result.error as { context?: unknown }).context;
+  if (context instanceof Response) {
+    try {
+      const found = ((await context.json()) as { code?: unknown })?.code;
+      if (typeof found === "string") code = found;
+    } catch {
+      // Not JSON: keep the general code.
+    }
+  } else if ((result.error as { name?: string }).name === "FunctionsFetchError") {
+    code = "unreachable";
+  }
+  throw { code: `siraj.${code}`, message: "" };
+}
+
+/** The platform editor follows a request up: its status and a private note. */
+export async function updateSchoolRequest(change: { id: string; status: SchoolRequest["status"]; notes: string }) {
+  const { error } = await supabase
+    .from("siraj_school_requests")
+    .update({ status: change.status, notes: change.notes.trim() === "" ? null : change.notes.trim() })
+    .eq("id", change.id);
+  if (error) throw error;
 }

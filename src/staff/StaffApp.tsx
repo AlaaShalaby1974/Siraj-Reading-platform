@@ -27,6 +27,7 @@ import {
   Printer,
   Upload,
   Users,
+  Inbox,
   PenSquare,
   UserCog,
 } from "lucide-react";
@@ -93,6 +94,7 @@ import { ask } from "@/components/ui";
 import { AnswersModal } from "./Answers";
 import { ContentPage, ReadingPage, SettingsPage } from "./Pages";
 import { LibraryEditorPage } from "./Library";
+import { RequestsPage } from "./Requests";
 import { TeamPage } from "./Team";
 import { AboutContent } from "@/components/AboutContent";
 
@@ -149,6 +151,7 @@ type View =
   | "reports"
   | "content"
   | "library"
+  | "requests"
   | "team"
   | "acala"
   | "settings"
@@ -163,13 +166,14 @@ const NAV: { view: View; icon: typeof Users }[] = [
   { view: "reports", icon: FileText },
   { view: "content", icon: Layers },
   { view: "library", icon: PenSquare },
+  { view: "requests", icon: Inbox },
   { view: "team", icon: UserCog },
   { view: "acala", icon: BrainCircuit },
   { view: "settings", icon: Settings },
   { view: "about", icon: Info },
 ];
 /** Pages that show the whole library or the platform, not one class. */
-const CLASSLESS: readonly View[] = ["reading", "content", "about", "library", "team"];
+const CLASSLESS: readonly View[] = ["reading", "content", "about", "library", "requests", "team"];
 
 function Shell({
   userId,
@@ -199,7 +203,7 @@ function Shell({
   const klass = classes.find((item) => item.id === classId) ?? null;
   // the team tab for the platform administrator, library editing for the platform editor only
   const views = NAV.filter(
-    (item) => (item.view !== "team" || role === "admin") && (item.view !== "library" || isEditor),
+    (item) => (item.view !== "team" || role === "admin") && (item.view !== "library" || isEditor) && (item.view !== "requests" || isEditor),
   );
   const [startNew, setStartNew] = useState(false);
   const addStory = isEditor
@@ -279,6 +283,10 @@ function Shell({
           </Suspense>
         ) : view === "library" && isEditor ? (
           <LibraryEditorPage key={startNew ? "new" : "list"} startNew={startNew} />
+        ) : view === "requests" && isEditor ? (
+          <Suspense fallback={<Spinner />}>
+            <RequestsPage />
+          </Suspense>
         ) : view === "team" && role === "admin" ? (
           <Suspense fallback={<Spinner />}>
             <TeamPage membership={membership} userId={userId} />

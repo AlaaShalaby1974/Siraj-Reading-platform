@@ -209,3 +209,31 @@ export type EditorDraft = {
   /** domain: one of the five reading domains (performance.ts DOMAINS), or "" when not set. */
   questions: { skill: string; prompt: string; domain: string }[];
 };
+
+/** A school's request from the public page (seen by the platform editor only). */
+export interface SchoolRequest {
+  id: string;
+  schoolName: string;
+  contactName: string;
+  jobTitle: string | null;
+  email: string;
+  phone: string | null;
+  emirate: string | null;
+  studentsCount: number | null;
+  message: string | null;
+  status: "new" | "contacted" | "closed";
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface SchoolRequestForm {
+  school_name: string;
+  contact_name: string;
+  job_title: string;
+  email: string;
+  phone: string;
+  emirate: string;
+  students_count: string;
+  message: string;
+  website: string;
+}

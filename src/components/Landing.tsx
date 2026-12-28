@@ -23,7 +23,7 @@ export function Landing() {
           aria-hidden="true"
           className="absolute inset-0 bg-[linear-gradient(to_left,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.8)_28%,rgba(255,255,255,0.3)_45%,rgba(255,255,255,0)_58%)] lg:[mask-image:linear-gradient(to_bottom,black_55%,transparent_88%)] max-lg:bg-[linear-gradient(to_bottom,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.85)_55%,rgba(255,255,255,0.2)_100%)]"
         />
-        <div className="relative mx-auto grid max-w-[88rem] items-end gap-6 px-5 pt-10 sm:px-8 lg:min-h-[500px] lg:grid-cols-[1.05fr_1fr] lg:pt-14">
+        <div className="relative grid items-end gap-6 px-5 pt-10 sm:px-8 lg:min-h-[540px] lg:grid-cols-[1fr_1.1fr] lg:pe-0 lg:ps-10 lg:pt-10">
           <div className="space-y-6 self-center pb-10 text-start lg:pb-36">
             <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-6xl">
               {m.title1}
@@ -54,7 +54,7 @@ export function Landing() {
               </button>
             </div>
           </div>
-          <img src="/landing/hero.webp" alt={m.heroAlt} className="relative z-10 mx-auto -mb-2 w-full max-w-[38rem] self-end drop-shadow-[0_18px_30px_rgba(76,29,149,0.25)] lg:mx-0 lg:ms-auto lg:-mb-4 lg:max-w-[34rem]" />
+          <img src="/landing/hero.webp" alt={m.heroAlt} className="relative z-10 mx-auto mb-12 w-full max-w-[38rem] self-end drop-shadow-[0_18px_30px_rgba(76,29,149,0.25)] lg:mx-0 lg:ms-auto lg:me-0 lg:mb-20 lg:max-w-[44rem]" />
         </div>
         <svg viewBox="0 0 1440 120" className="absolute inset-x-0 bottom-0 z-20 h-20 w-full lg:h-28" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 60 Q360 130 760 70 T1440 40 V120 H0 Z" fill="#6d28d9" />

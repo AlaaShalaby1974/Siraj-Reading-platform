@@ -46,7 +46,7 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-orange-100 bg-white/90 shadow-sm backdrop-blur-lg">
         <div
           className={`mx-auto flex h-20 items-center justify-between gap-3 ${
-            signedIn ? "max-w-none pe-4 ps-3 sm:pe-6 lg:ps-4" : "max-w-[88rem] px-5 sm:px-8"
+            signedIn ? "max-w-none pe-4 ps-3 sm:pe-6 lg:ps-4" : "max-w-none px-5 sm:px-8 lg:px-10"
           }`}
         >
           <button type="button" onClick={() => setPage("home")} className="flex items-center gap-3 transition-opacity hover:opacity-80">

@@ -2,7 +2,7 @@
  * The page before sign-in (the owner's second design, 28 Dec 2026). Every figure on it is true of the
  * platform; the library's size is not shown until it can be read from the library itself.
  */
-import { ArrowLeft, BookOpen, ChevronDown, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, PlayCircle, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { useMessages } from "@/lib/messages";
@@ -10,61 +10,52 @@ import { SchoolRequestModal } from "./SchoolRequestForm";
 
 const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-export function Landing() {
+export function Landing({ onSignIn }: { onSignIn: () => void }) {
   const m = useMessages().landing;
   const [requesting, setRequesting] = useState(false);
   return (
     <div className="overflow-x-clip">
       {requesting ? <SchoolRequestModal onClose={() => setRequesting(false)} /> : null}
-      {/* Hero */}
-      <section id="top" className="relative overflow-hidden bg-violet-100">
-        <img src="/landing/skyline.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[30%_center]" />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_left,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.8)_28%,rgba(255,255,255,0.3)_45%,rgba(255,255,255,0)_58%)] lg:[mask-image:linear-gradient(to_bottom,black_55%,transparent_88%)] max-lg:bg-[linear-gradient(to_bottom,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.85)_55%,rgba(255,255,255,0.2)_100%)]"
+      {/* Hero: the design's scene, with the words on its plain right-hand side */}
+      <section id="top" className="relative overflow-hidden bg-[#f6f2ff] lg:aspect-[1672/316] lg:min-h-[310px]">
+        <img
+          src="/landing/hero-scene.webp"
+          alt={m.heroAlt}
+          className="absolute inset-0 hidden h-full w-full object-cover object-[0%_100%] lg:block"
         />
-        <div className="relative grid items-end gap-6 px-5 pt-10 sm:px-8 lg:min-h-[540px] lg:grid-cols-[1fr_1.1fr] lg:pe-0 lg:ps-10 lg:pt-10">
-          <div className="space-y-6 self-center pb-10 text-start lg:pb-36">
-            <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-6xl">
+        <div className="relative flex items-start justify-start px-5 pb-6 pt-8 sm:px-8 lg:h-full lg:px-10 lg:pb-0 lg:pt-[1.6%]">
+          <div className="w-full max-w-[32rem] space-y-3 text-start xl:space-y-4">
+            <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-[2.6rem] xl:text-5xl">
               {m.title1}
-              <span className="relative mt-2 block w-fit bg-gradient-to-l from-amber-500 to-orange-600 bg-clip-text text-transparent">
-                {m.title2}
-                <svg viewBox="0 0 200 12" className="absolute -bottom-3 start-0 h-3 w-full" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M2 9 Q100 -2 198 7" fill="none" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />
-                </svg>
-              </span>
+              <span className="mt-1 block bg-gradient-to-l from-amber-600 to-orange-700 bg-clip-text text-transparent">{m.title2}</span>
             </h1>
-            <p className="max-w-xl text-lg leading-relaxed text-gray-700 sm:text-xl">{m.lead}</p>
-            <div className="flex flex-wrap gap-4">
+            <p className="border-s-4 border-amber-400 ps-3 text-lg leading-relaxed text-gray-800 lg:text-base xl:text-lg">{m.lead}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setRequesting(true)}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-l from-amber-400 to-amber-300 px-7 py-3.5 text-lg font-bold text-indigo-950 shadow-xl transition-transform hover:scale-[1.03]"
+                onClick={onSignIn}
+                className="flex items-center gap-2 rounded-full bg-gradient-to-l from-violet-800 to-violet-600 px-6 py-2.5 text-lg font-bold text-white shadow-lg transition-transform hover:scale-[1.03]"
               >
-                <Pic name="school" className="h-7 w-7" />
-                {m.subscribe}
+                <UserRound className="h-5 w-5" />
+                {m.signIn}
+                <ArrowLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => go("features")}
-                className="flex items-center gap-2 rounded-2xl border-2 border-violet-300 bg-white/90 px-7 py-3.5 text-lg font-bold text-violet-800 shadow-lg transition-transform hover:scale-[1.03]"
+                className="flex items-center gap-2 rounded-full border-2 border-violet-700 bg-white/90 px-6 py-2.5 text-lg font-bold text-indigo-950 shadow transition-transform hover:scale-[1.03]"
               >
-                <BookOpen className="h-5 w-5" />
+                <PlayCircle className="h-5 w-5 text-violet-700" />
                 {m.learnMore}
               </button>
             </div>
           </div>
-          <img src="/landing/hero.webp" alt={m.heroAlt} className="relative z-10 mx-auto mb-12 w-full max-w-[38rem] self-end drop-shadow-[0_18px_30px_rgba(76,29,149,0.25)] lg:mx-0 lg:ms-auto lg:me-0 lg:mb-20 lg:max-w-[44rem]" />
         </div>
-        <svg viewBox="0 0 1440 120" className="absolute inset-x-0 bottom-0 z-20 h-20 w-full lg:h-28" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 60 Q360 130 760 70 T1440 40 V120 H0 Z" fill="#6d28d9" />
-          <path d="M0 70 Q360 140 760 80 T1440 50" fill="none" stroke="#f5c542" strokeWidth="6" />
-          <path d="M0 85 Q380 150 760 95 T1440 70 V120 H0 Z" fill="#faf5ff" />
-        </svg>
+        <img src="/landing/hero-scene.webp" alt="" aria-hidden="true" className="h-56 w-full object-cover object-[0%_100%] sm:h-72 lg:hidden" />
       </section>
 
       {/* Features */}
-      <section id="features" className="relative z-30 mx-auto -mt-16 max-w-7xl px-4 sm:px-6 lg:-mt-24 lg:px-8">
+      <section id="features" className="relative z-30 mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:mt-5 lg:px-8">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {m.features.map((feature, index) => {
             const icon = ["f-book", "f-bars", "f-brain", "f-layers"][index] ?? "f-book";
@@ -80,18 +71,18 @@ export function Landing() {
       </section>
 
       {/* Facts */}
-      <section className="mt-12 bg-gradient-to-l from-[#4c1d95] via-[#5b21b6] to-[#4c1d95] py-8 text-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 md:grid-cols-4">
+      <section className="mt-8 border-b border-violet-100 py-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-y-6 px-4 md:grid-cols-4 md:divide-x md:divide-x-reverse md:divide-violet-200">
           {m.facts.map((fact, index) => {
             const icon = ["s-book", "s-users", "s-layers", "s-growth"][index] ?? "s-book";
             return (
               <div key={fact.label} className="flex items-center justify-center gap-3">
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/95 shadow-md ring-2 ring-amber-300/70"><Pic name={icon} className="h-12 w-12" /></span>
+                <Pic name={icon} className="h-12 w-12 shrink-0" />
                 <div>
-                  <p className="text-3xl font-extrabold">
+                  <p className="text-3xl font-extrabold text-indigo-950">
                     <bdi dir="ltr">{fact.value}</bdi>
                   </p>
-                  <p className="text-sm text-violet-100">{fact.label}</p>
+                  <p className="text-sm text-gray-700">{fact.label}</p>
                 </div>
               </div>
             );
@@ -100,27 +91,28 @@ export function Landing() {
       </section>
 
       {/* Audiences + steps */}
-      <section className="mx-auto grid max-w-[90rem] items-start gap-8 px-4 py-14 sm:px-6 xl:grid-cols-[1.45fr_1fr] lg:px-8">
+      <section className="mx-auto max-w-[90rem] space-y-10 px-4 py-12 sm:px-6 lg:px-8">
         <div id="about-siraj" className="space-y-5">
           <SectionHead icon="users-2">{m.forWhom}</SectionHead>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_1.25fr]">
             {m.audiences.map((audience, index) => (
-              <div key={audience.title} className="flex items-end justify-between gap-3 overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-l from-white to-violet-50 ps-5 pt-3 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
-                <div className="min-w-0 flex-1 self-center pb-3 text-start">
-                  <h3 className="text-lg font-extrabold text-violet-700">{audience.title}</h3>
-                  <p className="text-sm leading-relaxed text-gray-700">{audience.body}</p>
-                </div>
+              <div key={audience.title} className="flex items-end gap-4 overflow-hidden rounded-3xl border border-violet-100 bg-gradient-to-l from-violet-50 to-white pe-5 ps-3 pt-3 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
                 <img
                   src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
                   alt=""
-                  className="h-28 w-auto shrink-0 object-contain object-bottom xl:h-32"
+                  className="h-24 w-auto shrink-0 object-contain object-bottom xl:h-28"
                 />
+                <div className="min-w-0 flex-1 self-center pb-3 text-start">
+                  <h3 className="text-xl font-extrabold text-violet-700">{audience.title}</h3>
+                  <p className="text-[15px] leading-relaxed text-gray-700">{audience.body}</p>
+                </div>
               </div>
             ))}
+            <img src="/landing/tablet.webp" alt="" aria-hidden="true" className="hidden h-full max-h-44 w-full rounded-3xl object-cover xl:block" />
           </div>
         </div>
 
-        <div id="schools" className="space-y-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+        <div id="schools" className="mx-auto max-w-4xl space-y-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
           <SectionHead icon="school">{m.stepsTitle}</SectionHead>
           <ol className="flex flex-col items-stretch gap-4 rounded-2xl border border-amber-200 bg-white p-4 sm:flex-row sm:items-start">
             {m.steps.map((step, index) => {

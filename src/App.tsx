@@ -136,7 +136,7 @@ export default function App() {
           <AboutUs />
         ) : (
           <>
-            <Landing />
+            <Landing onSignIn={() => setSignInOpen(true)} />
             {signInOpen ? (
               <Modal title={m.site.signIn.submit} onClose={() => setSignInOpen(false)}>
                 <SignIn

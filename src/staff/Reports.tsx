@@ -3,7 +3,7 @@
  * diagnostics. Everything is computed from real records (reading events, progress, accounts); with none,
  * the panels say so. Reading activity is never shown as a performance level.
  */
-import { AlertTriangle, BarChart3, BookOpen, BrainCircuit, CalendarDays, CheckCircle2, FileText, Gauge, Lightbulb, ListChecks, Lock, Target, ThumbsUp, User, Users } from "lucide-react";
+import { AlertTriangle, BookOpen, BrainCircuit, CalendarDays, CheckCircle2, FileText, Gauge, Lightbulb, ListChecks, Target, ThumbsUp, User, Users } from "lucide-react";
 import { useState } from "react";
 import type { ReadingEvent } from "@/lib/analytics";
 import {
@@ -44,6 +44,9 @@ import { Modal, Pill } from "@/components/ui";
 import type { Insight } from "@/lib/insights";
 import { followUps, insights, toneOf } from "@/lib/insights";
 import { todayInDubai } from "@/lib/siraj";
+import type { ClassReview } from "@/lib/performance";
+import { byDomain, levelCounts, meetsPercent, studentLevels, weeklyTrend } from "@/lib/performance";
+import { LevelBadge } from "@/components/Level";
 
 export type ReportContext = {
   roster: ClassRoster;
@@ -54,6 +57,8 @@ export type ReportContext = {
   stats: ClassStats;
   range: { from: string; to: string; prevFrom: string | null; prevTo: string | null };
   library: SirajText[];
+  /** The teacher's reviews of the class's comprehension answers. */
+  reviews: ClassReview[];
 };
 
 /** "2026-12-27" → "27/12" (day first, as dates are written in the UAE). */
@@ -62,9 +67,9 @@ const shortDay = (day: string) => `${Number(day.slice(8, 10))}/${Number(day.slic
 const nameIn = (roster: ClassRoster) => (id: string) =>
   roster.students.find((student) => student.id === id)?.displayName ?? "";
 
-/* ---------- Home (dashboard) ---------- */
+/* ---------- Analytics (dashboard) ---------- */
 
-export function HomeView({ ctx }: { ctx: ReportContext }) {
+export function AnalyticsView({ ctx }: { ctx: ReportContext }) {
   const all = useMessages();
   const m = all.staff.reports;
   const sh = all.shell;
@@ -73,41 +78,37 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
   const today = todayInDubai();
   const now = inRange(ctx.events, ctx.range.from, ctx.range.to);
   const before = ctx.range.prevFrom ? inRange(ctx.events, ctx.range.prevFrom, ctx.range.prevTo) : null;
-  const active = activeStudents(now);
   const pages = pagesOf(now);
   const days = studentDays(now);
   const perDay = days === 0 ? 0 : pages / days;
   const growth = change(pages, before ? pagesOf(before) : null);
-  const length = daysBetween(ctx.range.from, ctx.range.to);
-  const buckets = series(now, ctx.range.from, ctx.range.to, length <= 7 ? 1 : 7);
   const list = insights({ studentIds: ids, accounts: ctx.accounts, assignments: ctx.assignments, events: ctx.events, range: ctx.range, today });
   const follow = followUps({ studentIds: ids, accounts: ctx.accounts, assignments: ctx.assignments, events: ctx.events, today });
   const nameOf = nameIn(ctx.roster);
   const openAccounts = ctx.accounts.filter((row) => row.disabledAt === null).length;
-  const bands = regularity(now, ids);
-  const genreOf = (id: string) => ctx.library.find((text) => text.id === id)?.genre;
-  const shelfRows = byShelf(now, genreOf).shelves.sort((a, b) => b.pages - a.pages);
-  const shelfTotal = shelfRows.reduce((sum, row) => sum + row.pages, 0);
-  const totals = ctx.stats.perAssignment.reduce(
-    (sum, row) => ({ done: sum.done + row.summary.completed, reading: sum.reading + row.summary.reading, none: sum.none + row.summary.notStarted }),
-    { done: 0, reading: 0, none: 0 },
-  );
-  const status = all.siraj.assignments.statusLabel;
+  const p = all.dash;
+  const perf = meetsPercent(ctx.reviews);
+  const domains = byDomain(ctx.reviews);
+  const trend = weeklyTrend(ctx.reviews, ctx.range.from, ctx.range.to);
+  const levels = studentLevels(ctx.reviews, ids);
+  const counts = levelCounts(levels);
+  const lv = all.siraj.questions.level;
+  const support = levels.filter((row) => row.level !== null && row.level <= 2).sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+  const domainBars = ["from-emerald-500 to-emerald-400", "from-blue-600 to-sky-400", "from-orange-500 to-amber-400", "from-violet-600 to-fuchsia-400", "from-teal-500 to-cyan-400"];
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi tinted icon={Users} tone="purple" label={sh.kpi.total} value={ids.length} caption={sh.kpi.totalNote(openAccounts)} source={m.kpi.activeSource} />
-        <Kpi
+        <KpiCard
           tinted
-          icon={User}
+          icon={Gauge}
           tone="blue"
-          label={m.kpi.active}
-          value={active}
-          ratio={ids.length === 0 ? 0 : Math.round((active / ids.length) * 100)}
-          caption={m.kpi.activeOf(active, ids.length)}
-          delta={change(active, before ? activeStudents(before) : null)}
-          source={m.kpi.activeSource}
+          label={p.perf}
+          value={perf === null ? "—" : `${perf}%`}
+          ratio={perf ?? 0}
+          caption={perf === null ? p.perfNone : p.perfNote(ctx.reviews.length)}
+          badge={<Source text={p.perfSource} />}
         />
         <Kpi
           tinted
@@ -139,92 +140,67 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Panel title={sh.shelves} aside={<BookOpen className="h-5 w-5 text-violet-500" />}>
-          {shelfRows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-500">{m.noActivity}</p>
+        <Panel title={p.domains} aside={<Source text={p.domainsNote} />}>
+          {ctx.reviews.length === 0 ? (
+            <p className="py-10 text-center text-sm text-gray-500">{p.noReviews}</p>
           ) : (
             <ul className="space-y-4">
-              {shelfRows.map((row, index) => {
-                const share = shelfTotal === 0 ? 0 : Math.round((row.pages / shelfTotal) * 100);
-                const widest = shelfRows[0]?.pages ?? 1;
-                const bars = ["from-emerald-500 to-emerald-400", "from-blue-600 to-sky-400", "from-orange-500 to-amber-400", "from-violet-600 to-fuchsia-400", "from-teal-500 to-cyan-400"];
-                return (
-                  <li key={row.genre} className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-                    <span className="w-28 text-sm font-semibold text-gray-700">{all.siraj.shelf[row.genre].replace("رف ", "")}</span>
-                    <div className="h-3 overflow-hidden rounded-full bg-gray-100">
-                      <div className={`h-full rounded-full bg-gradient-to-l ${bars[index % bars.length]}`} style={{ width: `${(row.pages / Math.max(1, widest)) * 100}%` }} />
-                    </div>
-                    <span className="w-10 text-end text-sm font-bold text-gray-800">{share}%</span>
-                  </li>
-                );
-              })}
+              {domains.map((row, index) => (
+                <li key={row.domain} className="grid grid-cols-[8.5rem_1fr_auto] items-center gap-3">
+                  <span className="text-sm font-semibold leading-tight text-gray-700">{p.domainNames[row.domain]}</span>
+                  <div className="h-3 overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-l ${domainBars[index % domainBars.length]}`}
+                      style={{ width: `${row.percent ?? 0}%`, transition: "width 700ms ease" }}
+                    />
+                  </div>
+                  <span className="w-10 text-end text-sm font-bold text-gray-800">{row.percent === null ? "—" : `${row.percent}%`}</span>
+                </li>
+              ))}
             </ul>
           )}
         </Panel>
-        <Panel title={`${m.trend} · ${m.trendNote(length > 7)}`} aside={<Legend items={[{ label: m.linePages, className: "bg-violet-600" }]} />}>
-          {now.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-500">{m.noActivity}</p>
+        <Panel title={p.trend} aside={<Legend items={[{ label: p.trendNote, className: "bg-violet-600" }]} />}>
+          {trend.length === 0 ? (
+            <p className="py-10 text-center text-sm text-gray-500">{p.noReviews}</p>
           ) : (
             <LineChart
-              height={320}
+              height={300}
               width={440}
               valueLabels
-              labels={buckets.map((bucket) => shortDay(bucket.from))}
-              series={[{ label: m.linePages, values: buckets.map((bucket) => bucket.pages), color: "#7c3aed" }]}
+              labels={trend.map((point) => shortDay(point.from))}
+              series={[{ label: p.trendNote, values: trend.map((point) => point.percent), color: "#7c3aed" }]}
             />
           )}
         </Panel>
-        <Panel title={m.regularity} aside={<Source text={m.regularityNote} />}>
-          <Donut
-            center={ids.length}
-            centerNote={sh.studentsWord}
-            slices={[
-              { label: m.regularityBands.regular, value: bands.regular, color: "#7c3aed" },
-              { label: m.regularityBands.some, value: bands.some, color: "#22c55e" },
-              { label: m.regularityBands.once, value: bands.once, color: "#3b82f6" },
-              { label: m.regularityBands.none, value: bands.none, color: "#f59e0b" },
-            ]}
-          />
+        <Panel title={p.levels}>
+          {ctx.reviews.length === 0 ? (
+            <p className="py-10 text-center text-sm text-gray-500">{p.noReviews}</p>
+          ) : (
+            <Donut
+              center={ids.length - counts.none}
+              centerNote={sh.studentsWord}
+              slices={[
+                { label: lv[4], value: counts[4], color: "#7c3aed" },
+                { label: lv[3], value: counts[3], color: "#22c55e" },
+                { label: lv[2], value: counts[2], color: "#3b82f6" },
+                { label: lv[1], value: counts[1], color: "#f59e0b" },
+              ]}
+            />
+          )}
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1.35fr_1fr_1fr]">
-        <Panel title={sh.followUp} aside={follow.length > 0 ? <Pill tone="orange">{sh.followUpCount(follow.length)}</Pill> : null}>
-          {follow.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">{sh.followUpNone}</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="bg-gradient-to-l from-violet-50 to-blue-50 text-xs text-gray-500">
-                <tr>
-                  <th className="rounded-s-xl px-3 py-2 text-start font-semibold">{sh.followUpHead.student}</th>
-                  <th className="rounded-e-xl px-3 py-2 text-start font-semibold">{sh.followUpHead.reason}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {follow.slice(0, 6).map((row) => (
-                  <tr key={row.studentId}>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-gray-800">
-                      <User className="me-1.5 inline h-4 w-4 text-blue-500" />
-                      {nameOf(row.studentId)}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span className="flex flex-wrap gap-1">
-                        {row.reasons.map((reason, index) => (
-                          <Pill key={index} tone={reason.kind === "overdue" ? "red" : reason.kind === "inactive" ? "orange" : "gray"}>
-                            {reason.kind === "inactive"
-                              ? sh.reason.inactive(reason.days)
-                              : reason.kind === "overdue"
-                                ? sh.reason.overdue(reason.title)
-                                : sh.reason[reason.kind]}
-                          </Pill>
-                        ))}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_1fr_1.35fr]">
+        <Panel title={sh.recommendations} aside={<Target className="h-5 w-5 text-violet-500" />}>
+          <ul className="space-y-3">
+            {recommendations(list).map((key) => (
+              <li key={key} className="flex items-start gap-3 rounded-2xl bg-gradient-to-l from-violet-50 to-blue-50 px-4 py-3 text-sm leading-relaxed text-gray-700">
+                <ListChecks className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" />
+                {sh.recommend[key]}
+              </li>
+            ))}
+          </ul>
         </Panel>
         <Panel title={sh.insights} aside={<Lightbulb className="h-5 w-5 text-amber-500" />}>
           {list.length === 0 ? (
@@ -237,47 +213,73 @@ export function HomeView({ ctx }: { ctx: ReportContext }) {
             </ul>
           )}
         </Panel>
-        <Panel title={sh.recommendations} aside={<Target className="h-5 w-5 text-violet-500" />}>
-          <ul className="space-y-3">
-            {recommendations(list).map((key) => (
-              <li key={key} className="flex items-start gap-3 rounded-2xl bg-gradient-to-l from-violet-50 to-blue-50 px-4 py-3 text-sm leading-relaxed text-gray-700">
-                <ListChecks className="mt-0.5 h-5 w-5 shrink-0 text-violet-500" />
-                {sh.recommend[key]}
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_1.4fr]">
-        <Panel title={d.byAssignment}>
-          {ctx.stats.pairs === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">{d.noAssignments}</p>
-          ) : (
-            <Donut
-              center={`${ctx.stats.completion ?? 0}%`}
-              centerNote={m.kpi.completion}
-              slices={[
-                { label: status.completed, value: totals.done, color: "#22c55e" },
-                { label: status.reading, value: totals.reading, color: "#f59e0b" },
-                { label: status.not_started, value: totals.none, color: "#cbd5e1" },
-              ]}
-            />
-          )}
-        </Panel>
-        <div className="flex flex-wrap items-center gap-4 rounded-3xl border-2 border-dashed border-violet-200 bg-violet-50/40 px-6 py-5">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-500 shadow-sm">
-            <Lock className="h-6 w-6" />
-          </span>
-          <div className="flex-1">
-            <p className="flex items-center gap-2 font-bold text-gray-800">
-              <BarChart3 className="h-4 w-4 text-violet-500" />
-              {sh.skills.title}
-              <Pill tone="gray">{sh.skills.soon}</Pill>
-            </p>
-            <p className="mt-1 text-sm text-gray-600">{sh.skills.body}</p>
-          </div>
-        </div>
+        {ctx.reviews.length > 0 ? (
+          <Panel title={p.support} aside={support.length > 0 ? <Pill tone="blue">{p.supportCount(support.length)}</Pill> : null}>
+            {support.length === 0 ? (
+              <p className="py-6 text-center text-sm text-gray-500">{p.supportNone}</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="bg-gradient-to-l from-violet-50 to-blue-50 text-xs text-gray-500">
+                  <tr>
+                    <th className="rounded-s-xl px-3 py-2 text-start font-semibold">{p.supportHead.student}</th>
+                    <th className="px-3 py-2 text-start font-semibold">{p.supportHead.level}</th>
+                    <th className="rounded-e-xl px-3 py-2 text-start font-semibold">{p.supportHead.need}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {support.slice(0, 6).map((row) => (
+                    <tr key={row.studentId}>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-gray-800">
+                        <User className="me-1.5 inline h-4 w-4 text-blue-500" />
+                        {nameOf(row.studentId)}
+                      </td>
+                      <td className="px-3 py-2.5">{row.level ? <LevelBadge level={row.level} /> : null}</td>
+                      <td className="px-3 py-2.5 text-gray-600">{row.weakest ? p.domainNames[row.weakest] : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Panel>
+        ) : (
+          <Panel title={`${p.support} · ${p.readingSupport}`} aside={follow.length > 0 ? <Pill tone="orange">{sh.followUpCount(follow.length)}</Pill> : null}>
+            {follow.length === 0 ? (
+              <p className="py-6 text-center text-sm text-gray-500">{sh.followUpNone}</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="bg-gradient-to-l from-violet-50 to-blue-50 text-xs text-gray-500">
+                  <tr>
+                    <th className="rounded-s-xl px-3 py-2 text-start font-semibold">{sh.followUpHead.student}</th>
+                    <th className="rounded-e-xl px-3 py-2 text-start font-semibold">{sh.followUpHead.reason}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {follow.slice(0, 6).map((row) => (
+                    <tr key={row.studentId}>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-gray-800">
+                        <User className="me-1.5 inline h-4 w-4 text-blue-500" />
+                        {nameOf(row.studentId)}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="flex flex-wrap gap-1">
+                          {row.reasons.map((reason, index) => (
+                            <Pill key={index} tone={reason.kind === "overdue" ? "red" : reason.kind === "inactive" ? "orange" : "gray"}>
+                              {reason.kind === "inactive"
+                                ? sh.reason.inactive(reason.days)
+                                : reason.kind === "overdue"
+                                  ? sh.reason.overdue(reason.title)
+                                  : sh.reason[reason.kind]}
+                            </Pill>
+                          ))}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Panel>
+        )}
       </div>
     </div>
   );

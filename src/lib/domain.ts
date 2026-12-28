@@ -88,6 +88,8 @@ export type SirajText = {
   subtitle: string | null;
   /** The cover's address (a site file or the library bucket), or null for a generated cover. */
   coverPath: string | null;
+  /** When the text entered the library (for "new in the library"). */
+  createdAt?: string;
   pageCount: number;
 };
 

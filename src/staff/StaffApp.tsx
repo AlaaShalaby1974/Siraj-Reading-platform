@@ -23,8 +23,6 @@ import {
   Home,
   BookOpenCheck,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Download,
   Printer,
   Upload,
@@ -49,6 +47,7 @@ import {
   sirajClassQueryOptions,
   sirajLibraryQueryOptions,
   studentAccountsQueryOptions,
+  classReviewsQueryOptions,
 } from "@/lib/data";
 import type {
   ClassRoster,
@@ -75,7 +74,8 @@ import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
 import type { Period } from "@/lib/analytics";
 import { byStudent, inRange, periodRange } from "@/lib/analytics";
-import { AcalaTab, HomeView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
+import { AcalaTab, AnalyticsView, OverviewTab, ReadingTab, StudentsTab } from "./Reports";
+import { HomeView } from "./Home";
 import { StarPattern } from "@/components/Banner";
 import type { ReportContext } from "./Reports";
 import {
@@ -293,6 +293,7 @@ function Shell({
               role={role}
               userId={userId}
               view={view}
+              onOpen={(target) => setView(target)}
               period={period}
               settings={(accounts) => (
                 <SettingsPage fullName={fullName} roleLabel={m.roles[role]} membership={membership} accounts={accounts} />
@@ -358,6 +359,7 @@ function ClassWorkspace({
   role,
   userId,
   view,
+  onOpen,
   period,
   settings,
 }: {
@@ -365,13 +367,14 @@ function ClassWorkspace({
   role: Role;
   userId: string;
   view: View;
+  onOpen: (view: View) => void;
   period: Period;
   settings: (accounts: ReactNode) => ReactNode;
 }) {
   const all = useMessages();
   const m = all.staff;
   const r = m.reports;
-  const [tab, setTab] = useState<"overview" | "reading">("overview");
+  const [tab, setTab] = useState<"overview" | "reading">("reading");
   const { data: roster } = useSuspenseQuery(rosterQueryOptions(klass));
   const ids = roster.students.map((student) => student.id);
   const { data: assignments } = useSuspenseQuery(sirajClassQueryOptions(klass.workspaceId, klass.id));
@@ -379,6 +382,9 @@ function ClassWorkspace({
   const { data: free } = useSuspenseQuery(classFreeReadingQueryOptions(klass.workspaceId, ids));
   const { data: events } = useSuspenseQuery(classEventsQueryOptions(klass.workspaceId, ids));
   const { data: library } = useSuspenseQuery(sirajLibraryQueryOptions);
+  const { data: reviews } = useSuspenseQuery(
+    classReviewsQueryOptions(klass.workspaceId, assignments.map((item) => ({ id: item.id, textId: item.text.id }))),
+  );
   const teaches = roster.teachers.includes(userId);
 
   const today = todayInDubai();
@@ -393,6 +399,7 @@ function ClassWorkspace({
     stats: classStats(ids, assignments, accounts, free),
     range,
     library,
+    reviews,
   };
 
   const exportExcel = async () => {
@@ -434,7 +441,7 @@ function ClassWorkspace({
     </div>
   );
 
-  if (view === "home") return <HomeView ctx={ctx} />;
+  if (view === "home") return <HomeView ctx={ctx} onOpen={onOpen} />;
   if (view === "students")
     return (
       <div className="space-y-4">
@@ -481,10 +488,12 @@ function ClassWorkspace({
     return <>{settings(role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null)}</>;
   if (view === "analytics")
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-6">
+        <div className="print:hidden">{exportBar}</div>
+        <AnalyticsView ctx={ctx} />
+        <div className="space-y-4">
           <div className="flex gap-2 print:hidden" role="tablist">
-            {(["overview", "reading"] as const).map((key) => (
+            {(["reading", "overview"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -492,16 +501,15 @@ function ClassWorkspace({
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
                 className={`rounded-full px-5 py-2 text-sm font-semibold transition-all ${
-                  tab === key ? "bg-gradient-to-l from-orange-600 to-orange-500 text-white shadow-md" : "border-2 border-gray-200 bg-white text-gray-700 hover:border-orange-300"
+                  tab === key ? "bg-gradient-to-l from-violet-600 to-indigo-500 text-white shadow-md" : "border-2 border-gray-200 bg-white text-gray-700 hover:border-violet-300"
                 }`}
               >
                 {r.tabs[key]}
               </button>
             ))}
           </div>
-          {exportBar}
+          {tab === "overview" ? <OverviewTab ctx={ctx} /> : <ReadingTab ctx={ctx} />}
         </div>
-        {tab === "overview" ? <OverviewTab ctx={ctx} /> : <ReadingTab ctx={ctx} />}
       </div>
     );
   if (view === "acala") return <AcalaTab />;

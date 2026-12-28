@@ -25,6 +25,7 @@ import type {
   TeamData,
 } from "./domain";
 import type { ReadingEvent } from "./analytics";
+import type { ClassReview } from "./performance";
 import { stageOfGrade } from "./siraj";
 import { libraryAssetUrl, supabase } from "./supabase";
 
@@ -186,7 +187,7 @@ export const rosterQueryOptions = (klass: ClassSummary) =>
 
 /* ---------- Library and reading ---------- */
 
-const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path, assets_source";
+const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path, assets_source, created_at";
 
 async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
   // Published only: the platform editor also sees drafts under RLS, but drafts never reach a shelf.
@@ -215,6 +216,7 @@ async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
     theme: text.theme as SirajText["theme"],
     subtitle: text.subtitle,
     coverPath: libraryAssetUrl(text.cover_path, text.assets_source),
+    createdAt: text.created_at,
     pageCount: pages.filter((page) => page.text_id === text.id).length,
   }));
 }
@@ -620,3 +622,35 @@ export async function loadEditorDraft(textId: string): Promise<EditorDraft> {
     questions: rows(questions).map((q) => ({ skill: q.skill, prompt: q.prompt })),
   };
 }
+
+/* ---------- Comprehension performance (teacher reviews) ---------- */
+
+/** The teacher's reviews of a class's answers, with each question's skill. Staff of the class read them
+ *  under RLS; Claude's proposals are not read here. */
+export const classReviewsQueryOptions = (workspaceId: string, assignments: readonly { id: string; textId: string }[]) =>
+  queryOptions({
+    queryKey: ["siraj-class-reviews", workspaceId, assignments.map((row) => row.id).join(",")],
+    queryFn: async (): Promise<ClassReview[]> => {
+      if (assignments.length === 0) return [];
+      const textIds = [...new Set(assignments.map((row) => row.textId))];
+      const [reviews, questions] = await Promise.all([
+        supabase
+          .from("siraj_answer_reviews")
+          .select("assignment_id, student_id, question_ordinal, level, reviewed_at")
+          .eq("workspace_id", workspaceId)
+          .in("assignment_id", assignments.map((row) => row.id))
+          .then(rows),
+        supabase.from("siraj_text_questions").select("text_id, ordinal, skill").in("text_id", textIds).then(rows),
+      ]);
+      const textOf = (assignmentId: string) => assignments.find((row) => row.id === assignmentId)?.textId;
+      return reviews.map((row) => ({
+        assignmentId: row.assignment_id,
+        studentId: row.student_id,
+        ordinal: row.question_ordinal,
+        level: row.level as ClassReview["level"],
+        reviewedAt: row.reviewed_at,
+        skill: questions.find((q) => q.text_id === textOf(row.assignment_id) && q.ordinal === row.question_ordinal)?.skill ?? null,
+      }));
+    },
+    staleTime: 30_000,
+  });

@@ -472,3 +472,18 @@ export const answerSheetQueryOptions = (assignmentId: string, textId: string) =>
     },
     staleTime: 10_000,
   });
+
+/** How many comprehension questions and words each published text has (content page). */
+export const contentCountsQueryOptions = queryOptions({
+  queryKey: ["siraj-content-counts"],
+  queryFn: async () => {
+    const [questions, words] = await Promise.all([
+      supabase.from("siraj_text_questions").select("text_id"),
+      supabase.from("siraj_text_words").select("text_id"),
+    ]);
+    const tally = (list: { text_id: string }[]) =>
+      list.reduce<Record<string, number>>((acc, row) => ({ ...acc, [row.text_id]: (acc[row.text_id] ?? 0) + 1 }), {});
+    return { questions: tally(rows(questions)), words: tally(rows(words)) };
+  },
+  staleTime: 60_000,
+});

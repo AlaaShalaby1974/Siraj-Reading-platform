@@ -9,7 +9,14 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   BarChart3,
+  KeyRound,
+  BookOpen,
   BrainCircuit,
+  FileText,
+  Info,
+  Layers,
+  LineChart,
+  Settings,
   Building2,
   CalendarDays,
   ClipboardCheck,
@@ -19,7 +26,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  KeyRound,
   Printer,
   Upload,
   Users,
@@ -81,6 +87,8 @@ import {
   quietButton,
 } from "@/components/ui";
 import { AnswersModal } from "./Answers";
+import { ContentPage, ReadingPage, SettingsPage } from "./Pages";
+import { AboutContent } from "@/components/AboutContent";
 
 type Role = "admin" | "school_lead" | "teacher";
 
@@ -123,16 +131,22 @@ export function StaffApp({
   );
 }
 
-type View = "home" | "students" | "assignments" | "reports" | "acala" | "accounts";
+type View = "home" | "reading" | "assignments" | "analytics" | "students" | "reports" | "content" | "acala" | "settings" | "about";
 
 const NAV: { view: View; icon: typeof Users }[] = [
   { view: "home", icon: Home },
-  { view: "students", icon: Users },
+  { view: "reading", icon: BookOpen },
   { view: "assignments", icon: ClipboardCheck },
-  { view: "reports", icon: BarChart3 },
+  { view: "analytics", icon: LineChart },
+  { view: "students", icon: Users },
+  { view: "reports", icon: FileText },
+  { view: "content", icon: Layers },
   { view: "acala", icon: BrainCircuit },
-  { view: "accounts", icon: KeyRound },
+  { view: "settings", icon: Settings },
+  { view: "about", icon: Info },
 ];
+/** Pages that show the whole library or the platform, not one class. */
+const CLASSLESS: readonly View[] = ["reading", "content", "about"];
 
 function Shell({
   userId,
@@ -158,7 +172,9 @@ function Shell({
     () => (classes.find((klass) => klass.teaches) ?? classes[0])?.id ?? null,
   );
   const klass = classes.find((item) => item.id === classId) ?? null;
-  const views = NAV.filter((item) => item.view !== "accounts" || role === "admin");
+  const views = NAV;
+  const page = sh.pages[view];
+  const PageIcon = NAV.find((item) => item.view === view)?.icon ?? BarChart3;
   const select = "w-full appearance-none bg-transparent text-sm font-semibold text-gray-800 outline-none";
 
   return (
@@ -176,13 +192,14 @@ function Shell({
               <span className="rounded-full bg-gradient-to-l from-amber-600 to-amber-500 px-3 py-0.5 text-sm font-bold text-white shadow-sm">{m.roles[role]}</span>
             </p>
             <h1 className="flex items-center gap-3 whitespace-nowrap text-3xl font-extrabold text-indigo-950 lg:text-2xl min-[1340px]:text-4xl">
-              <BarChart3 className="h-9 w-9 text-violet-600" />
-              {sh.title}
+              <PageIcon className="h-9 w-9 text-violet-600" />
+              {page.title}
             </h1>
-            <p className="whitespace-nowrap text-lg text-gray-600 lg:text-base min-[1340px]:text-lg">{sh.subtitle(klass?.name ?? "—")}</p>
+            <p className="whitespace-nowrap text-lg text-gray-600 lg:text-base min-[1340px]:text-lg">{page.subtitle(klass?.name ?? "—")}</p>
           </div>
         </section>
 
+        {CLASSLESS.includes(view) ? null : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 print:hidden">
           {memberships.length > 1 ? (
             <Filter icon={Building2} label={sh.filters.workspace}>
@@ -215,10 +232,33 @@ function Shell({
             </select>
           </Filter>
         </div>
+        )}
 
-        {klass ? (
+        {view === "reading" ? (
           <Suspense fallback={<Spinner />}>
-            <ClassWorkspace key={klass.id} klass={klass} role={role} userId={userId} view={view} period={period} />
+            <ReadingPage />
+          </Suspense>
+        ) : view === "content" ? (
+          <Suspense fallback={<Spinner />}>
+            <ContentPage />
+          </Suspense>
+        ) : view === "about" ? (
+          <AboutContent />
+        ) : view === "settings" && !klass ? (
+          <SettingsPage fullName={fullName} roleLabel={m.roles[role]} membership={membership} accounts={null} />
+        ) : klass ? (
+          <Suspense fallback={<Spinner />}>
+            <ClassWorkspace
+              key={klass.id}
+              klass={klass}
+              role={role}
+              userId={userId}
+              view={view}
+              period={period}
+              settings={(accounts) => (
+                <SettingsPage fullName={fullName} roleLabel={m.roles[role]} membership={membership} accounts={accounts} />
+              )}
+            />
           </Suspense>
         ) : (
           <Card className="text-center text-gray-600">{m.noClasses}</Card>
@@ -277,12 +317,14 @@ function ClassWorkspace({
   userId,
   view,
   period,
+  settings,
 }: {
   klass: ClassSummary;
   role: Role;
   userId: string;
   view: View;
   period: Period;
+  settings: (accounts: ReactNode) => ReactNode;
 }) {
   const all = useMessages();
   const m = all.staff;
@@ -363,7 +405,39 @@ function ClassWorkspace({
     );
   if (view === "assignments")
     return <AssignmentsTab roster={roster} assignments={assignments} teaches={teaches} userId={userId} />;
-  if (view === "reports")
+  if (view === "reports") {
+    const p = all.pages.reports;
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 print:hidden">
+          <Card className="space-y-3">
+            <h3 className="flex items-center gap-2 text-lg font-bold">
+              <Download className="h-5 w-5 text-violet-600" />
+              {p.classTitle}
+            </h3>
+            <p className="text-sm text-gray-600">{p.classNote}</p>
+            <button type="button" className={primaryButton} onClick={() => void exportExcel()}>
+              {p.download}
+            </button>
+          </Card>
+          <Card className="space-y-3">
+            <h3 className="flex items-center gap-2 text-lg font-bold">
+              <Printer className="h-5 w-5 text-violet-600" />
+              {p.printTitle}
+            </h3>
+            <p className="text-sm text-gray-600">{p.printNote}</p>
+            <button type="button" className={primaryButton} onClick={() => window.print()}>
+              {p.print}
+            </button>
+          </Card>
+        </div>
+        <OverviewTab ctx={ctx} />
+      </div>
+    );
+  }
+  if (view === "settings")
+    return <>{settings(role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null)}</>;
+  if (view === "analytics")
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -389,7 +463,7 @@ function ClassWorkspace({
       </div>
     );
   if (view === "acala") return <AcalaTab />;
-  return role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null;
+  return null;
 }
 
 /* ---------- Progress ---------- */

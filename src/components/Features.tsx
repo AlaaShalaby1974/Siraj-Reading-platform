@@ -8,7 +8,6 @@ export function Features() {
       ),
       title: "مكتبة رقمية شاملة",
       description: "محتوى عربي أصيل عالي الجودة يشمل القصص المصورة والكتب التعليمية والروايات",
-      image: "https://polished-pony-114.convex.cloud/api/storage/8e5eddd8-66c1-4a85-9f51-4660f8da3b48",
     },
     {
       icon: (
@@ -18,7 +17,6 @@ export function Features() {
       ),
       title: "متابعة وتحليل التقدم",
       description: "نظام متقدم لتتبع تقدم القراءة وتحليل الأداء وبناء عادة القراءة المستدامة",
-      image: "https://polished-pony-114.convex.cloud/api/storage/7bf50b61-dc4c-4cdf-8e6c-0d22324bd1a2",
     },
     {
       icon: (
@@ -28,7 +26,6 @@ export function Features() {
       ),
       title: "تنظيم ذكي للمحتوى",
       description: "تصنيف حسب المستويات القرائية والفئات العمرية والموضوعات التعليمية",
-      image: "https://polished-pony-114.convex.cloud/api/storage/95a6348c-b7c0-4de5-88d2-7817fc7ba059",
     },
   ];
 
@@ -52,13 +49,7 @@ export function Features() {
             >
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-l from-orange-500 to-blue-500 rounded-t-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
               
-              <div className="mb-6 overflow-hidden rounded-2xl">
-                <img
-                  src={feature.image}
-                  alt={feature.title}
-                  className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-500"
-                />
-              </div>
+
 
               <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-blue-500 rounded-2xl flex items-center justify-center text-white mb-6 shadow-lg group-hover:scale-110 transition-transform">
                 {feature.icon}

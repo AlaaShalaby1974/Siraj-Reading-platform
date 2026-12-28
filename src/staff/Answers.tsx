@@ -27,7 +27,7 @@ export function AnswersModal({
 }) {
   const m = useMessages().siraj.questions;
   const { data: sheet } = useSuspenseQuery(answerSheetQueryOptions(assignment.id, assignment.text.id));
-  const invalidate = [["siraj-answers", assignment.id]] as const;
+  const invalidate = [["siraj-answers", assignment.id], ["siraj-class-reviews"]] as const;
   const [message, setMessage] = useState<string | null>(null);
   const evaluate = useAction(evaluateAnswers, { invalidate, onSuccess: (result) => setMessage(m.evaluated(result.evaluated)) });
   const adopt = useAction(adoptAiReviews, { invalidate, onSuccess: (n) => setMessage(n === 0 ? m.adoptNone : m.adopted(n)) });
@@ -172,7 +172,7 @@ function ReviewEditor({
   const m = useMessages().siraj.questions;
   const [level, setLevel] = useState<ReviewLevel | null>(review?.level ?? proposal?.level ?? null);
   const [comment, setComment] = useState(review?.comment ?? (review ? "" : (proposal?.comment ?? "")));
-  const save = useAction(saveReview, { invalidate: [["siraj-answers", assignment.id]], success: m.reviewSaved });
+  const save = useAction(saveReview, { invalidate: [["siraj-answers", assignment.id], ["siraj-class-reviews"]], success: m.reviewSaved });
   if (!canWrite) {
     return review ? (
       <div className="flex flex-wrap items-center gap-2 text-sm">

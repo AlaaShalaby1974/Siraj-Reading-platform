@@ -656,5 +656,6 @@ export const classReviewsQueryOptions = (workspaceId: string, assignments: reado
         })(),
       }));
     },
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });

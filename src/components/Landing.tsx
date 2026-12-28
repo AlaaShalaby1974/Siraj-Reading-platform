@@ -14,7 +14,12 @@ export function Landing() {
   return (
     <div className="overflow-x-clip">
       {/* Hero */}
-      <section id="top" className="relative overflow-hidden bg-gradient-to-bl from-white via-violet-50 to-fuchsia-100">
+      <section id="top" className="relative overflow-hidden bg-violet-100">
+        <img src="/landing/skyline.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[30%_center]" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(to_left,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.8)_28%,rgba(255,255,255,0.3)_45%,rgba(255,255,255,0)_58%)] lg:[mask-image:linear-gradient(to_bottom,black_55%,transparent_88%)] max-lg:bg-[linear-gradient(to_bottom,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.85)_55%,rgba(255,255,255,0.2)_100%)]"
+        />
         <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 pb-28 pt-10 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:px-8 lg:pb-36 lg:pt-14">
           <div className="space-y-6">
             <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-6xl">
@@ -92,37 +97,44 @@ export function Landing() {
       </section>
 
       {/* Audiences + steps */}
-      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 xl:grid-cols-[1.3fr_1fr] lg:px-8">
+      <section className="mx-auto grid max-w-[90rem] items-start gap-8 px-4 py-14 sm:px-6 xl:grid-cols-[1.45fr_1fr] lg:px-8">
         <div id="about-siraj" className="space-y-5">
           <SectionHead icon={Users}>{m.forWhom}</SectionHead>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {m.audiences.map((audience, index) => (
-              <div key={audience.title} className="flex flex-col items-center gap-3 rounded-3xl border border-violet-100 bg-white p-5 text-center shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+              <div key={audience.title} className="flex items-center gap-3 rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
                 <img
                   src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
                   alt=""
-                  className="h-24 w-24 shrink-0 rounded-full bg-gradient-to-b from-violet-100 to-white object-cover object-top"
+                  className="h-20 w-20 shrink-0 rounded-full bg-gradient-to-b from-violet-100 to-white object-cover object-top xl:h-24 xl:w-24"
                 />
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-lg font-extrabold text-violet-700">{audience.title}</h3>
-                  <p className="text-sm leading-relaxed text-gray-600">{audience.body}</p>
+                  <p className="text-sm leading-relaxed text-gray-700">{audience.body}</p>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div id="schools" className="space-y-5 rounded-3xl border-2 border-amber-200 bg-gradient-to-b from-amber-50 to-white p-6 shadow-[0_6px_20px_rgba(217,119,6,0.12)]">
+        <div id="schools" className="space-y-5 rounded-3xl border border-violet-100 bg-white p-6 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
           <SectionHead icon={School}>{m.stepsTitle}</SectionHead>
-          <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <ol className="flex flex-col items-stretch gap-4 rounded-2xl border border-amber-200 bg-white p-4 sm:flex-row sm:items-start">
             {m.steps.map((step, index) => {
               const Icon = [FileText, Settings2, Users][index] ?? FileText;
               return (
-                <li key={step.title} className="relative space-y-1.5 text-center">
-                  <span className="absolute -top-2 end-6 flex h-7 w-7 items-center justify-center rounded-full bg-violet-700 text-sm font-bold text-white">{index + 1}</span>
-                  <Icon className="mx-auto h-10 w-10 text-violet-600" />
-                  <p className="font-extrabold text-indigo-950">{step.title}</p>
-                  <p className="text-xs leading-relaxed text-gray-600">{step.body}</p>
+                <li key={step.title} className="contents">
+                  {index > 0 ? <ArrowLeft className="mx-auto mt-6 hidden h-6 w-6 shrink-0 text-violet-500 sm:block" aria-hidden="true" /> : null}
+                  <div className="flex-1 space-y-1.5 text-center">
+                    <span className="relative mx-auto block w-fit">
+                      <Icon className="h-11 w-11 text-violet-600" />
+                      <span className="absolute -top-3 -end-4 flex h-7 w-7 items-center justify-center rounded-full bg-violet-700 text-sm font-bold text-white shadow">
+                        {index + 1}
+                      </span>
+                    </span>
+                    <p className="pt-1 font-extrabold text-indigo-950">{step.title}</p>
+                    <p className="text-xs leading-relaxed text-gray-600">{step.body}</p>
+                  </div>
                 </li>
               );
             })}

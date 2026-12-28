@@ -1,0 +1,208 @@
+/**
+ * The page before sign-in (the owner's second design, 28 Dec 2026). Every figure on it is true of the
+ * platform; the library's size is not shown until it can be read from the library itself.
+ */
+import { ArrowLeft, BarChart3, BookOpen, BrainCircuit, ChevronDown, FileText, Layers, Library, School, Settings2, UserRound, Users } from "lucide-react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { useMessages } from "@/lib/messages";
+
+const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+export function Landing() {
+  const m = useMessages().landing;
+  return (
+    <div className="overflow-x-clip">
+      {/* Hero */}
+      <section id="top" className="relative overflow-hidden bg-gradient-to-bl from-white via-violet-50 to-fuchsia-100">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 pb-28 pt-10 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:px-8 lg:pb-36 lg:pt-14">
+          <div className="space-y-6">
+            <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-6xl">
+              {m.title1}
+              <span className="relative mt-2 block w-fit bg-gradient-to-l from-amber-500 to-orange-600 bg-clip-text text-transparent">
+                {m.title2}
+                <svg viewBox="0 0 200 12" className="absolute -bottom-3 start-0 h-3 w-full" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M2 9 Q100 -2 198 7" fill="none" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+              </span>
+            </h1>
+            <p className="max-w-xl text-lg leading-relaxed text-gray-700 sm:text-xl">{m.lead}</p>
+            <div className="flex flex-wrap gap-4">
+              <button
+                type="button"
+                onClick={() => go("sign-in")}
+                className="flex items-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-indigo-600 px-7 py-3.5 text-lg font-bold text-white shadow-xl transition-transform hover:scale-[1.03]"
+              >
+                <UserRound className="h-5 w-5" />
+                {m.signIn}
+              </button>
+              <button
+                type="button"
+                onClick={() => go("schools")}
+                className="flex items-center gap-2 rounded-2xl bg-gradient-to-l from-amber-400 to-amber-300 px-7 py-3.5 text-lg font-bold text-indigo-950 shadow-xl transition-transform hover:scale-[1.03]"
+              >
+                <School className="h-5 w-5" />
+                {m.subscribe}
+              </button>
+            </div>
+          </div>
+          <img src="/landing/hero.webp" alt={m.heroAlt} className="relative z-10 mx-auto w-full max-w-2xl self-end drop-shadow-[0_20px_30px_rgba(76,29,149,0.25)] lg:translate-y-10" />
+        </div>
+        <svg viewBox="0 0 1440 120" className="absolute inset-x-0 bottom-0 h-20 w-full lg:h-28" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 60 Q360 130 760 70 T1440 40 V120 H0 Z" fill="#6d28d9" />
+          <path d="M0 70 Q360 140 760 80 T1440 50" fill="none" stroke="#f5c542" strokeWidth="6" />
+          <path d="M0 85 Q380 150 760 95 T1440 70 V120 H0 Z" fill="#faf5ff" />
+        </svg>
+      </section>
+
+      {/* Features */}
+      <section id="features" className="relative z-10 mx-auto -mt-16 max-w-7xl px-4 sm:px-6 lg:-mt-24 lg:px-8">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {m.features.map((feature, index) => {
+            const Icon = [Library, BarChart3, BrainCircuit, Layers][index] ?? Library;
+            return (
+              <div key={feature.title} className="space-y-2 rounded-3xl border border-violet-100 bg-white p-6 text-center shadow-[0_10px_30px_rgba(76,29,149,0.12)]">
+                <Icon className="mx-auto h-10 w-10 text-violet-600" />
+                <h3 className="text-lg font-extrabold text-indigo-950">{feature.title}</h3>
+                <p className="text-sm leading-relaxed text-gray-600">{feature.body}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Facts */}
+      <section className="mt-12 bg-gradient-to-l from-[#4c1d95] via-[#5b21b6] to-[#4c1d95] py-8 text-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 md:grid-cols-4">
+          {m.facts.map((fact, index) => {
+            const Icon = [BookOpen, Users, Layers, BarChart3][index] ?? BookOpen;
+            return (
+              <div key={fact.label} className="flex items-center justify-center gap-3">
+                <Icon className="h-10 w-10 shrink-0 text-violet-200" />
+                <div>
+                  <p className="text-3xl font-extrabold">
+                    <bdi dir="ltr">{fact.value}</bdi>
+                  </p>
+                  <p className="text-sm text-violet-100">{fact.label}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Audiences + steps */}
+      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 xl:grid-cols-[1.3fr_1fr] lg:px-8">
+        <div id="about-siraj" className="space-y-5">
+          <SectionHead icon={Users}>{m.forWhom}</SectionHead>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {m.audiences.map((audience, index) => (
+              <div key={audience.title} className="flex flex-col items-center gap-3 rounded-3xl border border-violet-100 bg-white p-5 text-center shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+                <img
+                  src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
+                  alt=""
+                  className="h-24 w-24 shrink-0 rounded-full bg-gradient-to-b from-violet-100 to-white object-cover object-top"
+                />
+                <div>
+                  <h3 className="text-lg font-extrabold text-violet-700">{audience.title}</h3>
+                  <p className="text-sm leading-relaxed text-gray-600">{audience.body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div id="schools" className="space-y-5 rounded-3xl border-2 border-amber-200 bg-gradient-to-b from-amber-50 to-white p-6 shadow-[0_6px_20px_rgba(217,119,6,0.12)]">
+          <SectionHead icon={School}>{m.stepsTitle}</SectionHead>
+          <ol className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {m.steps.map((step, index) => {
+              const Icon = [FileText, Settings2, Users][index] ?? FileText;
+              return (
+                <li key={step.title} className="relative space-y-1.5 text-center">
+                  <span className="absolute -top-2 end-6 flex h-7 w-7 items-center justify-center rounded-full bg-violet-700 text-sm font-bold text-white">{index + 1}</span>
+                  <Icon className="mx-auto h-10 w-10 text-violet-600" />
+                  <p className="font-extrabold text-indigo-950">{step.title}</p>
+                  <p className="text-xs leading-relaxed text-gray-600">{step.body}</p>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="text-center text-sm text-gray-600">{m.contactNote}</p>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="mx-auto max-w-4xl space-y-4 px-4 pb-14 sm:px-6">
+        <SectionHead icon={FileText}>{m.faqTitle}</SectionHead>
+        {m.faq.map((item) => (
+          <Faq key={item.q} q={item.q} a={item.a} />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function SectionHead({ icon: Icon, children }: { icon: typeof Users; children: ReactNode }) {
+  return (
+    <h2 className="flex items-center gap-3 text-2xl font-extrabold text-indigo-950 sm:text-3xl">
+      <Icon className="h-8 w-8 text-violet-600" />
+      {children}
+    </h2>
+  );
+}
+
+function Faq({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-2xl border border-violet-100 bg-white shadow-sm">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start font-bold text-indigo-950">
+        {q}
+        <ChevronDown className={`h-5 w-5 shrink-0 text-violet-600 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? <p className="px-5 pb-4 leading-relaxed text-gray-700">{a}</p> : null}
+    </div>
+  );
+}
+
+/** Links in the header before sign-in. */
+export function LandingNav() {
+  const m = useMessages().landing.nav;
+  const items: [string, string][] = [
+    ["top", m.home],
+    ["about-siraj", m.about],
+    ["features", m.features],
+    ["schools", m.schools],
+    ["faq", m.faq],
+  ];
+  return (
+    <nav className="hidden items-center gap-1 lg:flex">
+      {items.map(([id, label], index) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => go(id)}
+          className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+            index === 0 ? "bg-gradient-to-l from-violet-700 to-indigo-600 text-white" : "text-indigo-950 hover:bg-violet-50"
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function SignInButton() {
+  const m = useMessages().landing;
+  return (
+    <button
+      type="button"
+      onClick={() => go("sign-in")}
+      className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-l from-violet-700 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md sm:px-5"
+    >
+      <UserRound className="h-4 w-4" />
+      {m.signIn}
+      <ArrowLeft className="hidden h-4 w-4 sm:block" />
+    </button>
+  );
+}

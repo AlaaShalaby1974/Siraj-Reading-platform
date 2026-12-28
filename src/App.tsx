@@ -2,9 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AboutUs } from "./components/AboutUs";
-import { Features } from "./components/Features";
 import { Footer } from "./components/Footer";
-import { Hero } from "./components/Hero";
+import { Landing, LandingNav, SignInButton } from "./components/Landing";
 import { Logo } from "./components/Logo";
 import { SignIn } from "./components/SignIn";
 import { Card, Spinner, gradientText, primaryButton } from "./components/ui";
@@ -53,8 +52,8 @@ export default function App() {
             <Logo />
             <div className="text-start">
               <p className={`text-2xl font-bold ${gradientText}`}>{m.siraj.name}</p>
-              {signedIn?.kind === "staff" ? (
-                <p className="text-xs leading-tight text-gray-600">
+              {signedIn?.kind !== "student" ? (
+                <p className="hidden text-xs leading-tight text-gray-600 sm:block">
                   {m.site.platform}
                   <span className="block text-[10px] tracking-wide text-gray-400" dir="ltr">
                     SIRAJ Reading Platform
@@ -67,18 +66,16 @@ export default function App() {
           </button>
           <div className="flex items-center gap-4">
             {!signedIn ? (
-              <nav className="hidden items-center gap-6 md:flex">
-                {(["home", "about"] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setPage(key)}
-                    className={`text-sm font-medium transition-colors ${page === key ? "text-orange-600" : "text-gray-600 hover:text-orange-600"}`}
-                  >
-                    {m.site[key]}
-                  </button>
-                ))}
-              </nav>
+              page === "home" ? (
+                <>
+                  <LandingNav />
+                  <SignInButton />
+                </>
+              ) : (
+                <button type="button" onClick={() => setPage("home")} className="text-sm font-bold text-violet-700 hover:underline">
+                  {m.site.home}
+                </button>
+              )
             ) : (
               <>
                 {signedIn.kind === "student" && signedIn.student ? (
@@ -138,8 +135,7 @@ export default function App() {
           <AboutUs />
         ) : (
           <>
-            <Hero />
-            <Features />
+            <Landing />
             <div id="sign-in" className="bg-gradient-to-b from-white to-orange-50 py-16">
               <SignIn onSignedIn={() => void queryClient.invalidateQueries({ queryKey: ["session"] })} />
             </div>

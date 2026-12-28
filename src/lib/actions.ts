@@ -548,3 +548,19 @@ export async function updateSchoolRequest(change: { id: string; status: SchoolRe
     .eq("id", change.id);
   if (error) throw error;
 }
+
+/** Erasure of a student's data: requested, then approved by another admin or lead, then executed. */
+export async function requestErasure(input: { studentId: string; reason: string }) {
+  const { error } = await supabase.rpc("request_erasure", { p_student: input.studentId, p_reason: input.reason });
+  if (error) throw error;
+}
+
+export async function decideErasure(input: { id: string; approve: boolean }) {
+  const { error } = await supabase.rpc(input.approve ? "approve_erasure" : "reject_erasure", { p_request: input.id });
+  if (error) throw error;
+}
+
+export async function executeErasure(id: string) {
+  const { error } = await supabase.rpc("execute_erasure", { p_request: id });
+  if (error) throw error;
+}

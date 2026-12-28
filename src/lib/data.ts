@@ -762,3 +762,37 @@ export const schoolRequestsQueryOptions = () =>
       }));
     },
   });
+
+export interface ErasureRequest {
+  id: string;
+  studentId: string;
+  reason: string;
+  status: "requested" | "approved" | "executed" | "rejected";
+  requestedBy: string;
+  createdAt: string;
+  executedAt: string | null;
+}
+
+/** The erasure requests this admin or lead can see in the workspace (RLS: their schools only). */
+export const erasureRequestsQueryOptions = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["erasure-requests", workspaceId],
+    staleTime: 0,
+    queryFn: async (): Promise<ErasureRequest[]> => {
+      const { data, error } = await supabase
+        .from("erasure_requests")
+        .select("id, student_id, reason, status, requested_by, created_at, executed_at")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []).map((r) => ({
+        id: r.id,
+        studentId: r.student_id,
+        reason: r.reason,
+        status: r.status as ErasureRequest["status"],
+        requestedBy: r.requested_by,
+        createdAt: r.created_at,
+        executedAt: r.executed_at,
+      }));
+    },
+  });

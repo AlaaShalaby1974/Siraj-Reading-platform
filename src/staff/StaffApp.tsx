@@ -94,6 +94,7 @@ import { ask } from "@/components/ui";
 import { AnswersModal } from "./Answers";
 import { ContentPage, ReadingPage, SettingsPage } from "./Pages";
 import { LibraryEditorPage } from "./Library";
+import { ErasureCard } from "./Erasure";
 import { RequestsPage } from "./Requests";
 import { TeamPage } from "./Team";
 import { AboutContent } from "@/components/AboutContent";
@@ -499,7 +500,18 @@ function ClassWorkspace({
     );
   }
   if (view === "settings")
-    return <>{settings(role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null)}</>;
+    return (
+      <>
+        {settings(
+          role === "admin" || role === "school_lead" ? (
+            <div className="space-y-6">
+              {role === "admin" ? <AccountsTab roster={roster} accounts={accounts} /> : null}
+              <ErasureCard roster={roster} userId={userId} />
+            </div>
+          ) : null,
+        )}
+      </>
+    );
   if (view === "analytics")
     return (
       <div className="space-y-6">

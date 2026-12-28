@@ -1,12 +1,12 @@
 /**
- * Siraj for students: home statistics, «واجباتي», the library on shelves, and the reader.
+ * Siraj for students: sign-in pieces, «تكاليفي», the library on shelves, the reader and the questions.
+ * The student's pages and menu live in StudentShell.tsx.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { StudentShell } from "./StudentShell";
 import {
   BookMarked,
   BookOpen,
-  CheckCircle2,
-  Clock,
   FileText,
   Feather,
   Lightbulb,
@@ -34,15 +34,13 @@ import {
   readingStatus,
   shelves,
   themesOf,
-  studentStats,
   todayInDubai,
 } from "@/lib/siraj";
 import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
-import { Card, Modal, Spinner, SectionTitle, gradientText, inputClass, primaryButton as primary, continueButton as cont, quietButton } from "@/components/ui";
+import { Card, Modal, SectionTitle, gradientText, inputClass, primaryButton as primary, continueButton as cont, quietButton } from "@/components/ui";
 import { LevelBadge } from "@/components/Level";
 import { Logo } from "@/components/Logo";
-import { KpiCard } from "@/components/stats";
 
 /* ---------- Look ---------- */
 
@@ -74,9 +72,7 @@ export function StudentApp({ userId, student }: { userId: string; student: Stude
   }
   if (student.mustChangePassword) return <FirstPassword userId={userId} />;
   return (
-    <Suspense fallback={<Spinner />}>
-      <StudentHome student={student} />
-    </Suspense>
+    <StudentShell student={student} />
   );
 }
 
@@ -145,70 +141,7 @@ export function FirstPassword({ userId, staff = false }: { userId: string; staff
 
 /* ---------- Home: statistics, assignments, library ---------- */
 
-type Opened =
-  | { kind: "assignment"; assignmentId: string }
-  | { kind: "free"; text: SirajText };
-
-function StudentHome({ student }: { student: StudentSession }) {
-  const m = useMessages().siraj.student;
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
-  const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
-  const stats = studentStats(assignments, student.studentId, library.reading);
-
-  return (
-    <>
-      <h1 className="mb-8 text-2xl font-bold text-gray-800">{m.hello(student.displayName)} 👋</h1>
-      <Stats stats={stats} assigned={assignments.filter((item) => item.archivedAt === null).length} />
-      <StudentAssignments
-        student={student}
-        onOpen={(assignmentId) => setOpened({ kind: "assignment", assignmentId })}
-      />
-      <StudentLibrary student={student} onOpen={(text) => setOpened({ kind: "free", text })} />
-      {opened?.kind === "assignment" ? (
-        <Suspense fallback={<ReaderShell />}>
-          <AssignedReader
-            assignmentId={opened.assignmentId}
-            student={student}
-            onClose={() => setOpened(null)}
-          />
-        </Suspense>
-      ) : null}
-      {opened?.kind === "free" ? (
-        <Suspense fallback={<ReaderShell />}>
-          <FreeReader text={opened.text} student={student} onClose={() => setOpened(null)} />
-        </Suspense>
-      ) : null}
-      <span className="sr-only">{m.intro}</span>
-    </>
-  );
-}
-
-function Stats({ stats, assigned }: { stats: ReturnType<typeof studentStats>; assigned: number }) {
-  const m = useMessages().siraj.student.stats;
-  const done = assigned - stats.open;
-  const ring = assigned === 0 ? null : Math.round((done / assigned) * 100);
-  return (
-    <section className="mb-12">
-      <SectionTitle>{m.title}</SectionTitle>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={CheckCircle2} tone="green" label={m.completed} value={stats.completed} caption={m.completedNote} />
-        <KpiCard icon={Clock} tone="orange" label={m.reading} value={stats.reading} caption={m.readingNote} />
-        <KpiCard icon={FileText} tone="blue" label={m.pages} value={stats.pages} caption={m.pagesNote} />
-        <KpiCard
-          icon={BookMarked}
-          tone="purple"
-          label={m.assignments}
-          value={assigned === 0 ? "—" : `${done}/${assigned}`}
-          ring={ring}
-          caption={stats.open === 0 ? m.allDone : m.left(stats.open)}
-        />
-      </div>
-    </section>
-  );
-}
-
-function StudentAssignments({
+export function StudentAssignments({
   student,
   onOpen,
 }: {
@@ -271,7 +204,7 @@ function StudentAssignments({
   );
 }
 
-function StudentLibrary({
+export function StudentLibrary({
   student,
   onOpen,
 }: {
@@ -361,7 +294,7 @@ function StudentLibrary({
   );
 }
 
-function BookCover({ text, className = "h-56" }: { text: SirajText; className?: string }) {
+export function BookCover({ text, className = "h-56" }: { text: SirajText; className?: string }) {
   const { tint, icon: Icon } = COVER[text.genre];
   if (text.coverPath) {
     return (
@@ -458,7 +391,7 @@ function BookCard({
 
 /* ---------- Reader ---------- */
 
-function AssignedReader({
+export function AssignedReader({
   assignmentId,
   student,
   onClose,
@@ -489,7 +422,7 @@ function AssignedReader({
   );
 }
 
-function FreeReader({
+export function FreeReader({
   text,
   student,
   onClose,
@@ -519,7 +452,7 @@ function FreeReader({
 }
 
 /** The dark full-screen frame of the reader; also its loading state. */
-function ReaderShell({ onClose, children }: { onClose?: () => void; children?: ReactNode }) {
+export function ReaderShell({ onClose, children }: { onClose?: () => void; children?: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-gray-900 to-black font-siraj" dir="rtl">
       {children ?? (
@@ -688,7 +621,7 @@ function Reader({
 
 /* ---------- Comprehension questions ---------- */
 
-function StudentQuestions({
+export function StudentQuestions({
   assignment,
   student,
   onClose,

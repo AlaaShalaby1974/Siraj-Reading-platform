@@ -115,7 +115,7 @@ export default function App() {
             </Card>
           </div>
         ) : signedIn?.kind === "student" ? (
-          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="w-full pe-4 ps-4 sm:pe-6 lg:pe-6 lg:ps-0">
             <StudentApp userId={signedIn.userId} student={signedIn.student} />
           </div>
         ) : signedIn?.kind === "staff" && signedIn.mustChangePassword ? (

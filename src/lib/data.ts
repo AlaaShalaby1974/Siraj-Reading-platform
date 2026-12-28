@@ -676,3 +676,47 @@ export const classAnswerKeysQueryOptions = (workspaceId: string, assignmentIds: 
           ),
     staleTime: 0,
   });
+
+/* ---------- A student's own results ---------- */
+
+/** The student's own answers and the teacher's reviews of them that were released (RLS shows a
+ *  student a review only after its release), with each question's domain. */
+export const studentResultsQueryOptions = (studentId: string) =>
+  queryOptions({
+    queryKey: ["siraj-answers", "mine", studentId],
+    queryFn: async () => {
+      const [answers, reviews] = await Promise.all([
+        supabase.from("siraj_answers").select("assignment_id, question_ordinal").eq("student_id", studentId).then(rows),
+        supabase
+          .from("siraj_answer_reviews")
+          .select("assignment_id, question_ordinal, level, comment")
+          .eq("student_id", studentId)
+          .then(rows),
+      ]);
+      const assignmentIds = [...new Set(reviews.map((row) => row.assignment_id))];
+      const assignments =
+        assignmentIds.length === 0 ? [] : rows(await supabase.from("siraj_assignments").select("id, text_id").in("id", assignmentIds));
+      const textIds = [...new Set(assignments.map((row) => row.text_id))];
+      const questions =
+        textIds.length === 0
+          ? []
+          : rows(await supabase.from("siraj_text_questions").select("text_id, ordinal, domain, skill").in("text_id", textIds));
+      return {
+        answeredAssignments: new Set(answers.map((row) => row.assignment_id)).size,
+        answers: answers.length,
+        reviews: reviews.map((row) => {
+          const textId = assignments.find((a) => a.id === row.assignment_id)?.text_id;
+          const question = questions.find((q) => q.text_id === textId && q.ordinal === row.question_ordinal);
+          return {
+            assignmentId: row.assignment_id,
+            ordinal: row.question_ordinal,
+            level: row.level as 1 | 2 | 3 | 4,
+            comment: row.comment,
+            domain: isDomain(question?.domain) ? question.domain : null,
+            skill: question?.skill ?? null,
+          };
+        }),
+      };
+    },
+    staleTime: 15_000,
+  });

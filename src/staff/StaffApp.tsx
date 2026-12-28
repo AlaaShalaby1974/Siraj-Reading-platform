@@ -29,6 +29,8 @@ import {
   Printer,
   Upload,
   Users,
+  PenSquare,
+  UserCog,
 } from "lucide-react";
 import { Suspense, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -88,6 +90,8 @@ import {
 } from "@/components/ui";
 import { AnswersModal } from "./Answers";
 import { ContentPage, ReadingPage, SettingsPage } from "./Pages";
+import { LibraryEditorPage } from "./Library";
+import { TeamPage } from "./Team";
 import { AboutContent } from "@/components/AboutContent";
 
 type Role = "admin" | "school_lead" | "teacher";
@@ -101,10 +105,12 @@ export function StaffApp({
   userId,
   fullName,
   memberships,
+  isEditor = false,
 }: {
   userId: string;
   fullName: string;
   memberships: Membership[];
+  isEditor?: boolean;
 }) {
   const m = useMessages().staff;
   const [workspaceId, setWorkspaceId] = useState(memberships[0]?.workspaceId ?? "");
@@ -126,12 +132,25 @@ export function StaffApp({
         membership={membership}
         memberships={memberships}
         onWorkspace={setWorkspaceId}
+        isEditor={isEditor}
       />
     </Suspense>
   );
 }
 
-type View = "home" | "reading" | "assignments" | "analytics" | "students" | "reports" | "content" | "acala" | "settings" | "about";
+type View =
+  | "home"
+  | "reading"
+  | "assignments"
+  | "analytics"
+  | "students"
+  | "reports"
+  | "content"
+  | "library"
+  | "team"
+  | "acala"
+  | "settings"
+  | "about";
 
 const NAV: { view: View; icon: typeof Users }[] = [
   { view: "home", icon: Home },
@@ -141,12 +160,14 @@ const NAV: { view: View; icon: typeof Users }[] = [
   { view: "students", icon: Users },
   { view: "reports", icon: FileText },
   { view: "content", icon: Layers },
+  { view: "library", icon: PenSquare },
+  { view: "team", icon: UserCog },
   { view: "acala", icon: BrainCircuit },
   { view: "settings", icon: Settings },
   { view: "about", icon: Info },
 ];
 /** Pages that show the whole library or the platform, not one class. */
-const CLASSLESS: readonly View[] = ["reading", "content", "about"];
+const CLASSLESS: readonly View[] = ["reading", "content", "about", "library", "team"];
 
 function Shell({
   userId,
@@ -154,12 +175,14 @@ function Shell({
   membership,
   memberships,
   onWorkspace,
+  isEditor,
 }: {
   userId: string;
   fullName: string;
   membership: Membership;
   memberships: Membership[];
   onWorkspace: (id: string) => void;
+  isEditor: boolean;
 }) {
   const all = useMessages();
   const m = all.staff;
@@ -172,7 +195,17 @@ function Shell({
     () => (classes.find((klass) => klass.teaches) ?? classes[0])?.id ?? null,
   );
   const klass = classes.find((item) => item.id === classId) ?? null;
-  const views = NAV;
+  // the team tab for the platform administrator, library editing for the platform editor only
+  const views = NAV.filter(
+    (item) => (item.view !== "team" || role === "admin") && (item.view !== "library" || isEditor),
+  );
+  const [startNew, setStartNew] = useState(false);
+  const addStory = isEditor
+    ? () => {
+        setStartNew(true);
+        setView("library");
+      }
+    : undefined;
   const page = sh.pages[view];
   const PageIcon = NAV.find((item) => item.view === view)?.icon ?? BarChart3;
   const select = "w-full appearance-none bg-transparent text-sm font-semibold text-gray-800 outline-none";
@@ -236,11 +269,17 @@ function Shell({
 
         {view === "reading" ? (
           <Suspense fallback={<Spinner />}>
-            <ReadingPage />
+            <ReadingPage onAddStory={addStory} />
           </Suspense>
         ) : view === "content" ? (
           <Suspense fallback={<Spinner />}>
-            <ContentPage />
+            <ContentPage onAddStory={addStory} />
+          </Suspense>
+        ) : view === "library" && isEditor ? (
+          <LibraryEditorPage key={startNew ? "new" : "list"} startNew={startNew} />
+        ) : view === "team" && role === "admin" ? (
+          <Suspense fallback={<Spinner />}>
+            <TeamPage membership={membership} userId={userId} />
           </Suspense>
         ) : view === "about" ? (
           <AboutContent />
@@ -271,7 +310,10 @@ function Shell({
             <button
               key={key}
               type="button"
-              onClick={() => setView(key)}
+              onClick={() => {
+                setStartNew(false);
+                setView(key);
+              }}
               className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-start text-sm font-semibold transition-all ${
                 view === key
                   ? key === "acala"

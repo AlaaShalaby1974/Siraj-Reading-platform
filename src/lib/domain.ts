@@ -24,7 +24,17 @@ export type Membership = {
 
 export type Session =
   | { kind: "student"; userId: string; student: StudentSession | null }
-  | { kind: "staff"; userId: string; fullName: string; email: string | null; memberships: Membership[] };
+  | {
+      kind: "staff";
+      userId: string;
+      fullName: string;
+      email: string | null;
+      memberships: Membership[];
+      /** May add and edit library texts (the platform editor: the owner's account only). */
+      isEditor: boolean;
+      /** Made by the administrator with a temporary password that is not yet changed. */
+      mustChangePassword: boolean;
+    };
 
 export type ClassSummary = {
   id: string;
@@ -63,7 +73,7 @@ export type SirajPage = {
   ordinal: number;
   body: string;
   heading: string | null;
-  /** An illustration on the page (a file of this site) and its description. */
+  /** An illustration on the page (its address: a site file or the library bucket) and its description. */
   imagePath: string | null;
   imageAlt: string | null;
 };
@@ -76,7 +86,7 @@ export type SirajText = {
   genre: SirajGenre;
   theme: SirajTheme | null;
   subtitle: string | null;
-  /** The cover (a file of this site), or null for a generated cover. */
+  /** The cover's address (a site file or the library bucket), or null for a generated cover. */
   coverPath: string | null;
   pageCount: number;
 };
@@ -136,4 +146,63 @@ export type AnswerSheet = {
   reviews: SirajReview[];
   aiReviews: SirajAiReview[];
   released: boolean;
+};
+
+/* ---------- Team (the administrator's staff list) ---------- */
+
+export type StaffRole = "teacher" | "school_lead" | "institution_admin";
+
+export type TeamMember = {
+  memberId: string;
+  userId: string;
+  fullName: string;
+  isAdmin: boolean;
+  active: boolean;
+  schools: { schoolId: string; role: SchoolRole; active: boolean }[];
+  classIds: string[];
+  /** null: the person set their own password; true: still the temporary one. */
+  mustChangePassword: boolean | null;
+};
+
+export type TeamData = {
+  members: TeamMember[];
+  schools: { id: string; name: string }[];
+  classes: { id: string; name: string; schoolId: string | null; gradeLabel: string | null }[];
+};
+
+export type StaffCredential = { userId: string; email: string; password: string; fullName?: string };
+
+/* ---------- Library editing (platform editor) ---------- */
+
+export type EditorText = {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  summary: string | null;
+  stage: SirajStage;
+  genre: SirajGenre;
+  theme: SirajTheme | null;
+  targetSkills: string | null;
+  status: "draft" | "published";
+  coverPath: string | null;
+  assetsSource: "site" | "storage";
+  pageCount: number;
+  questionCount: number;
+};
+
+export type EditorDraft = {
+  id: string | null;
+  title: string;
+  subtitle: string;
+  summary: string;
+  stage: SirajStage;
+  genre: SirajGenre;
+  theme: SirajTheme | "";
+  targetSkills: string;
+  coverPath: string | null;
+  assetsSource: "site" | "storage";
+  status: "draft" | "published";
+  pages: { heading: string; body: string; imagePath: string | null; imageAlt: string }[];
+  words: { word: string; meaning: string }[];
+  questions: { skill: string; prompt: string }[];
 };

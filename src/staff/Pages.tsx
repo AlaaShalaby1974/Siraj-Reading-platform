@@ -1,6 +1,6 @@
 /** Staff pages that do not depend on one class: the reading library, the content overview and settings. */
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpen, BookText, Feather, FileQuestion, Layers, Library, Lightbulb, Search, Shield, UserRound } from "lucide-react";
+import { BookOpen, BookText, Feather, FileQuestion, Layers, Library, Lightbulb, Plus, Search, Shield, UserRound } from "lucide-react";
 import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import { contentCountsQueryOptions, sirajLibraryQueryOptions, textPagesQueryOptions } from "@/lib/data";
@@ -17,7 +17,7 @@ const selectClass = "rounded-xl border border-gray-200 bg-white px-3 py-2 text-s
 
 /* ---------- Reading: the whole published library ---------- */
 
-export function ReadingPage() {
+export function ReadingPage({ onAddStory }: { onAddStory?: () => void }) {
   const all = useMessages();
   const m = all.pages.reading;
   const { data: texts } = useSuspenseQuery(sirajLibraryQueryOptions);
@@ -65,6 +65,16 @@ export function ReadingPage() {
             </option>
           ))}
         </select>
+        {onAddStory ? (
+          <button
+            type="button"
+            onClick={onAddStory}
+            className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-transform hover:scale-[1.02]"
+          >
+            <Plus className="h-4 w-4" />
+            {all.library.add}
+          </button>
+        ) : null}
       </div>
       {shown.length === 0 ? (
         <Card className="text-center text-gray-600">{m.empty}</Card>
@@ -106,7 +116,7 @@ function Cover({ text }: { text: SirajText }) {
   return (
     <div className="h-48 overflow-hidden bg-violet-50">
       {text.coverPath ? (
-        <img src={`/${text.coverPath}`} alt={text.title} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
+        <img src={text.coverPath} alt={text.title} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
       ) : (
         <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-violet-500 to-indigo-600 p-4 text-center text-white">
           <Icon className="h-10 w-10 opacity-90" />
@@ -117,7 +127,7 @@ function Cover({ text }: { text: SirajText }) {
   );
 }
 
-function TextPreview({ text, onClose }: { text: SirajText; onClose: () => void }) {
+export function TextPreview({ text, onClose }: { text: SirajText; onClose: () => void }) {
   const m = useMessages().pages.reading;
   const { data: pages } = useSuspenseQuery(textPagesQueryOptions(text.id));
   const [index, setIndex] = useState(0);
@@ -143,7 +153,7 @@ function TextPreview({ text, onClose }: { text: SirajText; onClose: () => void }
         <div className="leading-loose text-gray-800">
           {page.heading ? <h4 className="mb-3 text-lg font-bold text-violet-700">{page.heading}</h4> : null}
           {page.imagePath ? (
-            <img src={`/${page.imagePath}`} alt={page.imageAlt ?? ""} className="mb-4 max-h-80 rounded-2xl object-cover sm:float-end sm:ms-6 sm:w-48" />
+            <img src={page.imagePath} alt={page.imageAlt ?? ""} className="mb-4 max-h-80 rounded-2xl object-cover sm:float-end sm:ms-6 sm:w-48" />
           ) : null}
           {page.body.split("\n\n").map((paragraph, i) => (
             <p key={i} className="mb-3 text-lg">
@@ -158,7 +168,7 @@ function TextPreview({ text, onClose }: { text: SirajText; onClose: () => void }
 
 /* ---------- Content: what the library holds ---------- */
 
-export function ContentPage() {
+export function ContentPage({ onAddStory }: { onAddStory?: () => void }) {
   const all = useMessages();
   const m = all.pages.content;
   const { data: texts } = useSuspenseQuery(sirajLibraryQueryOptions);
@@ -201,7 +211,19 @@ export function ContentPage() {
         </div>
       </Card>
       <Card className="space-y-3 overflow-x-auto">
-        <h3 className="text-lg font-bold">{m.list}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-lg font-bold">{m.list}</h3>
+          {onAddStory ? (
+            <button
+              type="button"
+              onClick={onAddStory}
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-transform hover:scale-[1.02]"
+            >
+              <Plus className="h-4 w-4" />
+              {all.library.add}
+            </button>
+          ) : null}
+        </div>
         <table className="w-full min-w-[640px] text-sm">
           <thead className="text-gray-500">
             <tr>
@@ -225,7 +247,7 @@ export function ContentPage() {
             ))}
           </tbody>
         </table>
-        <p className="text-xs text-gray-500">{m.howToAdd}</p>
+        {onAddStory ? null : <p className="text-xs text-gray-500">{m.howToAdd}</p>}
       </Card>
     </section>
   );

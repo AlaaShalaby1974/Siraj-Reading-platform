@@ -1,5 +1,5 @@
 /** Every write Siraj makes. The database checks each one again (roles, the student-data gate). */
-import type { ReviewLevel, SirajAiReview, StudentCredential } from "./domain";
+import type { EditorDraft, ReviewLevel, SirajAiReview, StaffCredential, StaffRole, StudentCredential } from "./domain";
 import { batches, signInAddress } from "./siraj";
 import { supabase } from "./supabase";
 
@@ -24,11 +24,13 @@ async function invokeAccounts(body: Record<string, unknown>): Promise<{
   accounts: StudentCredential[];
   failures: { studentId: string; code: string }[];
 }> {
+  const data = (await callAccounts(body)) as { accounts?: StudentCredential[]; failures?: { studentId: string; code: string }[] };
+  return { accounts: data.accounts ?? [], failures: data.failures ?? [] };
+}
+
+async function callAccounts(body: Record<string, unknown>): Promise<unknown> {
   const result = await supabase.functions.invoke("siraj-accounts", { body });
-  if (!result.error) {
-    const data = result.data as { accounts?: StudentCredential[]; failures?: { studentId: string; code: string }[] };
-    return { accounts: data.accounts ?? [], failures: data.failures ?? [] };
-  }
+  if (!result.error) return result.data;
   let code = "server_error";
   const context = (result.error as { context?: unknown }).context;
   if (context instanceof Response) {
@@ -314,4 +316,201 @@ export async function adoptAiReviews(input: {
 export async function releaseResults(input: { assignmentId: string }): Promise<void> {
   // The workspace and the releasing teacher are set by the database.
   done(await supabase.from("siraj_result_releases").insert({ assignment_id: input.assignmentId } as never));
+}
+
+/* ---------- Team (administrator) ---------- */
+
+/** A staff account with a temporary password, shown once. The server checks that the caller is the
+ *  workspace's administrator and that the school and classes are the workspace's. */
+export async function createStaff(input: {
+  workspaceId: string;
+  fullName: string;
+  email: string;
+  role: StaffRole;
+  schoolId: string | null;
+  classIds: string[];
+}): Promise<StaffCredential & { classesAdded: number }> {
+  const data = (await callAccounts({ action: "staff_create", ...input })) as {
+    staff: StaffCredential;
+    classesAdded?: number;
+  };
+  return { ...data.staff, fullName: input.fullName.trim(), classesAdded: data.classesAdded ?? 0 };
+}
+
+/** A new temporary password for a staff account the administrator made. */
+export async function resetStaffPassword(input: { workspaceId: string; userId: string; fullName: string }): Promise<StaffCredential> {
+  const data = (await callAccounts({ action: "staff_reset", workspaceId: input.workspaceId, userId: input.userId })) as {
+    staff: StaffCredential;
+  };
+  return { ...data.staff, fullName: input.fullName };
+}
+
+/** Suspends or restores a member (the database keeps one active administrator). */
+export async function setMemberActive(input: { memberId: string; active: boolean }): Promise<void> {
+  done(
+    await supabase
+      .from("workspace_members")
+      .update({ status: input.active ? "active" : "suspended" })
+      .eq("id", input.memberId)
+      .select("id")
+      .single(),
+  );
+}
+
+export async function addClassTeacher(input: { workspaceId: string; classId: string; userId: string }): Promise<void> {
+  done(
+    await supabase
+      .from("class_teachers")
+      .insert({ workspace_id: input.workspaceId, class_id: input.classId, user_id: input.userId })
+      .select("class_id")
+      .single(),
+  );
+}
+
+export async function removeClassTeacher(input: { workspaceId: string; classId: string; userId: string }): Promise<void> {
+  done(
+    await supabase
+      .from("class_teachers")
+      .delete()
+      .eq("workspace_id", input.workspaceId)
+      .eq("class_id", input.classId)
+      .eq("user_id", input.userId)
+      .select("class_id")
+      .single(),
+  );
+}
+
+/** A staff member replaces the temporary password, then records that it was changed. */
+export async function changeStaffPassword(input: { userId: string; password: string }): Promise<void> {
+  const updated = await supabase.auth.updateUser({ password: input.password });
+  if (updated.error) throw updated.error;
+  done(
+    await supabase
+      .from("staff_password_flags")
+      .update({ must_change_password: false })
+      .eq("user_id", input.userId)
+      .select("user_id")
+      .single(),
+  );
+}
+
+/* ---------- Library editing (platform editor) ---------- */
+
+const textColumns = (draft: EditorDraft) => ({
+  title: draft.title.trim(),
+  subtitle: blankToNull(draft.subtitle),
+  summary: blankToNull(draft.summary),
+  stage: draft.stage,
+  genre: draft.genre,
+  theme: draft.theme === "" ? null : draft.theme,
+  target_skills: blankToNull(draft.targetSkills),
+  cover_path: draft.coverPath,
+  assets_source: draft.assetsSource,
+});
+
+/** Brings one list of a text (pages, words or questions) to `wanted`, by ordinal: rows that did not
+ *  change are not written, so an answered question that stays the same is never touched. */
+async function syncParts<T extends Record<string, unknown>>(
+  table: "siraj_text_pages" | "siraj_text_words" | "siraj_text_questions",
+  textId: string,
+  columns: string,
+  wanted: T[],
+): Promise<void> {
+  const current = (await supabase.from(table).select(`ordinal, ${columns}`).eq("text_id", textId)) as unknown as {
+    data: (T & { ordinal: number })[] | null;
+    error: unknown;
+  };
+  if (current.error) throw current.error;
+  const existing = current.data ?? [];
+  const keys = columns.split(",").map((key) => key.trim());
+  const same = (a: Record<string, unknown>, b: Record<string, unknown>) => keys.every((key) => (a[key] ?? null) === (b[key] ?? null));
+  for (const [index, row] of wanted.entries()) {
+    const ordinal = index + 1;
+    const found = existing.find((item) => item.ordinal === ordinal);
+    if (!found) {
+      done(await supabase.from(table).insert({ text_id: textId, ordinal, ...row } as never).select("ordinal").single());
+    } else if (!same(found, row)) {
+      done(await supabase.from(table).update(row as never).eq("text_id", textId).eq("ordinal", ordinal).select("ordinal").single());
+    }
+  }
+  if (existing.some((item) => item.ordinal > wanted.length)) {
+    done(await supabase.from(table).delete().eq("text_id", textId).gt("ordinal", wanted.length));
+  }
+}
+
+/** Saves the form: the text (a new one starts as a draft), then its pages, words and questions. */
+export async function saveLibraryText(draft: EditorDraft): Promise<string> {
+  let textId = draft.id;
+  if (textId === null) {
+    const inserted = await supabase
+      .from("siraj_texts")
+      .insert({ ...textColumns(draft), status: "draft" })
+      .select("id")
+      .single();
+    if (inserted.error) throw inserted.error;
+    textId = inserted.data.id;
+  } else {
+    done(await supabase.from("siraj_texts").update(textColumns(draft)).eq("id", textId).select("id").single());
+  }
+  await syncParts(
+    "siraj_text_pages",
+    textId,
+    "heading, body, image_path, image_alt",
+    draft.pages
+      .filter((page) => page.body.trim() !== "")
+      .map((page) => ({
+        heading: blankToNull(page.heading),
+        body: page.body.trim(),
+        image_path: page.imagePath,
+        image_alt: page.imagePath ? blankToNull(page.imageAlt) : null,
+      })),
+  );
+  await syncParts(
+    "siraj_text_words",
+    textId,
+    "word, meaning",
+    draft.words
+      .filter((word) => word.word.trim() !== "" && word.meaning.trim() !== "")
+      .map((word) => ({ word: word.word.trim(), meaning: word.meaning.trim() })),
+  );
+  await syncParts(
+    "siraj_text_questions",
+    textId,
+    "skill, prompt",
+    draft.questions
+      .filter((question) => question.prompt.trim() !== "")
+      .map((question) => ({ skill: question.skill.trim() || "فهم", prompt: question.prompt.trim() })),
+  );
+  return textId;
+}
+
+export async function setTextStatus(input: { textId: string; status: "draft" | "published" }): Promise<void> {
+  done(await supabase.from("siraj_texts").update({ status: input.status }).eq("id", input.textId).select("id").single());
+}
+
+/** Deletes a draft and its uploaded images. */
+export async function deleteDraftText(input: { textId: string }): Promise<void> {
+  done(await supabase.from("siraj_texts").delete().eq("id", input.textId).select("id").single());
+  const listed = await supabase.storage.from("library").list(input.textId);
+  const names = (listed.data ?? []).map((file) => `${input.textId}/${file.name}`);
+  if (names.length > 0) await supabase.storage.from("library").remove(names);
+}
+
+/** Resizes an image in the browser (longest side 1600 px), stores it as WebP in the `library` bucket
+ *  under the text's folder, and returns the stored path ("library/<text id>/<name>.webp"). */
+export async function uploadLibraryImage(input: { textId: string; kind: "cover" | "scene"; file: File }): Promise<string> {
+  const bitmap = await createImageBitmap(input.file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.85));
+  if (!blob) throw { code: "siraj.image_unreadable", message: "" };
+  if (blob.size > 5 * 1024 * 1024) throw { code: "siraj.image_too_large", message: "" };
+  const suffix = Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, "x");
+  const name = `${input.textId}/${input.kind}-${suffix}.webp`;
+  const uploaded = await supabase.storage.from("library").upload(name, blob, { contentType: "image/webp", upsert: false });
+  if (uploaded.error) throw uploaded.error;
+  return `library/${name}`;
 }

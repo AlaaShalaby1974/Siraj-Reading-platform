@@ -3024,6 +3024,22 @@ export type Database = {
           },
         ]
       }
+      platform_editors: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           created_at: string
@@ -4413,6 +4429,7 @@ export type Database = {
       }
       siraj_texts: {
         Row: {
+          assets_source: string
           cover_path: string | null
           created_at: string
           genre: string
@@ -4427,6 +4444,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          assets_source?: string
           cover_path?: string | null
           created_at?: string
           genre: string
@@ -4440,6 +4458,7 @@ export type Database = {
           title: string
         }
         Update: {
+          assets_source?: string
           cover_path?: string | null
           created_at?: string
           genre?: string
@@ -4545,6 +4564,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      staff_password_flags: {
+        Row: {
+          changed_at: string | null
+          created_at: string
+          created_by: string | null
+          must_change_password: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          must_change_password?: boolean
+          user_id: string
+        }
+        Update: {
+          changed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          must_change_password?: boolean
+          user_id?: string
+        }
+        Relationships: []
       }
       standard_sets: {
         Row: {
@@ -6399,4 +6443,3 @@ export const Constants = {
     },
   },
 } as const
-

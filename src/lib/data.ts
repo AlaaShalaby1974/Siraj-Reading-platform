@@ -20,10 +20,13 @@ import type {
   StudentAccountStatus,
   StudentLibrary,
   StudentSession,
+  EditorDraft,
+  EditorText,
+  TeamData,
 } from "./domain";
 import type { ReadingEvent } from "./analytics";
 import { stageOfGrade } from "./siraj";
-import { supabase } from "./supabase";
+import { libraryAssetUrl, supabase } from "./supabase";
 
 function rows<T>(result: { data: T[] | null; error: unknown }): T[] {
   if (result.error) throw result.error;
@@ -42,7 +45,7 @@ async function loadSession(): Promise<Session | null> {
   if (user.app_metadata?.["acala_role"] === "student") {
     return { kind: "student", userId: user.id, student: await loadStudentSession(user.id) };
   }
-  const [profile, members, schoolRows] = await Promise.all([
+  const [profile, members, schoolRows, editor, flag] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
     supabase.from("workspace_members").select("workspace_id, is_admin").eq("user_id", user.id).eq("status", "active"),
     supabase
@@ -50,6 +53,8 @@ async function loadSession(): Promise<Session | null> {
       .select("workspace_id, school_id, role")
       .eq("user_id", user.id)
       .eq("status", "active"),
+    supabase.from("platform_editors").select("user_id").eq("user_id", user.id).maybeSingle(),
+    supabase.from("staff_password_flags").select("must_change_password").eq("user_id", user.id).maybeSingle(),
   ]);
   if (profile.error) throw profile.error;
   const memberRows = rows(members);
@@ -83,6 +88,8 @@ async function loadSession(): Promise<Session | null> {
     fullName: profile.data?.full_name ?? "",
     email: user.email ?? null,
     memberships,
+    isEditor: !editor.error && editor.data !== null,
+    mustChangePassword: !flag.error && flag.data?.must_change_password === true,
   };
 }
 
@@ -179,10 +186,11 @@ export const rosterQueryOptions = (klass: ClassSummary) =>
 
 /* ---------- Library and reading ---------- */
 
-const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path";
+const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path, assets_source";
 
 async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
-  let query = supabase.from("siraj_texts").select(TEXT_COLUMNS).order("title");
+  // Published only: the platform editor also sees drafts under RLS, but drafts never reach a shelf.
+  let query = supabase.from("siraj_texts").select(TEXT_COLUMNS).eq("status", "published").order("title");
   if (textIds) {
     if (textIds.length === 0) return [];
     query = query.in("id", [...textIds]);
@@ -206,7 +214,7 @@ async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
     genre: text.genre as SirajText["genre"],
     theme: text.theme as SirajText["theme"],
     subtitle: text.subtitle,
-    coverPath: text.cover_path,
+    coverPath: libraryAssetUrl(text.cover_path, text.assets_source),
     pageCount: pages.filter((page) => page.text_id === text.id).length,
   }));
 }
@@ -294,7 +302,7 @@ export const textPagesQueryOptions = (textId: string) =>
       rows(
         await supabase
           .from("siraj_text_pages")
-          .select("ordinal, body, heading, image_path, image_alt")
+          .select("ordinal, body, heading, image_path, image_alt, siraj_texts(assets_source)")
           .eq("text_id", textId)
           .order("ordinal", { ascending: true }),
       ).map(
@@ -302,7 +310,7 @@ export const textPagesQueryOptions = (textId: string) =>
           ordinal: page.ordinal,
           body: page.body,
           heading: page.heading,
-          imagePath: page.image_path,
+          imagePath: libraryAssetUrl(page.image_path, page.siraj_texts?.assets_source),
           imageAlt: page.image_alt,
         }),
       ),
@@ -487,3 +495,128 @@ export const contentCountsQueryOptions = queryOptions({
   },
   staleTime: 60_000,
 });
+
+/* ---------- Team (administrator) ---------- */
+
+/** The workspace's staff with their schools, classes and first-password state. The administrator
+ *  reads every row of the workspace under RLS. */
+export const teamQueryOptions = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["siraj-team", workspaceId],
+    queryFn: async (): Promise<TeamData> => {
+      const [members, memberSchools, teachers, schools, classes] = await Promise.all([
+        supabase.from("workspace_members").select("id, user_id, is_admin, status").eq("workspace_id", workspaceId),
+        supabase.from("workspace_member_schools").select("member_id, school_id, role, status").eq("workspace_id", workspaceId),
+        supabase.from("class_teachers").select("class_id, user_id").eq("workspace_id", workspaceId),
+        supabase.from("schools").select("id, name").eq("workspace_id", workspaceId),
+        supabase
+          .from("class_groups")
+          .select("id, name, school_id, grade_label, archived_at")
+          .eq("workspace_id", workspaceId),
+      ]);
+      const memberRows = rows(members);
+      const userIds = memberRows.map((row) => row.user_id);
+      const [profiles, flags] =
+        userIds.length === 0
+          ? [[], []]
+          : await Promise.all([
+              supabase.from("profiles").select("id, full_name").in("id", userIds).then(rows),
+              supabase.from("staff_password_flags").select("user_id, must_change_password").in("user_id", userIds).then(rows),
+            ]);
+      const schoolRows = rows(memberSchools);
+      const teacherRows = rows(teachers);
+      return {
+        members: memberRows
+          .map((row) => ({
+            memberId: row.id,
+            userId: row.user_id,
+            fullName: profiles.find((p) => p.id === row.user_id)?.full_name ?? "—",
+            isAdmin: row.is_admin,
+            active: row.status === "active",
+            schools: schoolRows.flatMap((s) =>
+              s.member_id === row.id && isSchoolRole(s.role)
+                ? [{ schoolId: s.school_id, role: s.role, active: s.status === "active" }]
+                : [],
+            ),
+            classIds: teacherRows.filter((t) => t.user_id === row.user_id).map((t) => t.class_id),
+            mustChangePassword: flags.find((f) => f.user_id === row.user_id)?.must_change_password ?? null,
+          }))
+          .sort((a, b) => Number(b.active) - Number(a.active) || byArabic(a.fullName, b.fullName)),
+        schools: rows(schools).sort((a, b) => byArabic(a.name, b.name)),
+        classes: rows(classes)
+          .filter((row) => !row.archived_at)
+          .map((row) => ({ id: row.id, name: row.name, schoolId: row.school_id, gradeLabel: row.grade_label }))
+          .sort((a, b) => byArabic(a.name, b.name)),
+      };
+    },
+    staleTime: 15_000,
+  });
+
+/* ---------- Library editing (platform editor) ---------- */
+
+/** Every text with its state, drafts included (only the platform editor sees drafts). */
+export const editorTextsQueryOptions = queryOptions({
+  queryKey: ["siraj-editor-texts"],
+  queryFn: async (): Promise<EditorText[]> => {
+    const texts = rows(
+      await supabase
+        .from("siraj_texts")
+        .select("id, title, subtitle, summary, stage, genre, theme, target_skills, status, cover_path, assets_source, created_at")
+        .order("created_at", { ascending: false }),
+    );
+    if (texts.length === 0) return [];
+    const ids = texts.map((text) => text.id);
+    const [pages, questions] = await Promise.all([
+      supabase.from("siraj_text_pages").select("text_id").in("text_id", ids).then(rows),
+      supabase.from("siraj_text_questions").select("text_id").in("text_id", ids).then(rows),
+    ]);
+    return texts.map((text) => ({
+      id: text.id,
+      title: text.title,
+      subtitle: text.subtitle,
+      summary: text.summary,
+      stage: text.stage as EditorText["stage"],
+      genre: text.genre as EditorText["genre"],
+      theme: text.theme as EditorText["theme"],
+      targetSkills: text.target_skills,
+      status: text.status as EditorText["status"],
+      coverPath: libraryAssetUrl(text.cover_path, text.assets_source),
+      assetsSource: text.assets_source as EditorText["assetsSource"],
+      pageCount: pages.filter((row) => row.text_id === text.id).length,
+      questionCount: questions.filter((row) => row.text_id === text.id).length,
+    }));
+  },
+  staleTime: 10_000,
+});
+
+/** One text as the editor's form holds it. */
+export async function loadEditorDraft(textId: string): Promise<EditorDraft> {
+  const [text, pages, words, questions] = await Promise.all([
+    supabase
+      .from("siraj_texts")
+      .select("id, title, subtitle, summary, stage, genre, theme, target_skills, status, cover_path, assets_source")
+      .eq("id", textId)
+      .single(),
+    supabase.from("siraj_text_pages").select("ordinal, heading, body, image_path, image_alt").eq("text_id", textId).order("ordinal"),
+    supabase.from("siraj_text_words").select("ordinal, word, meaning").eq("text_id", textId).order("ordinal"),
+    supabase.from("siraj_text_questions").select("ordinal, skill, prompt").eq("text_id", textId).order("ordinal"),
+  ]);
+  if (text.error) throw text.error;
+  const row = text.data;
+  return {
+    id: row.id,
+    title: row.title,
+    subtitle: row.subtitle ?? "",
+    summary: row.summary ?? "",
+    stage: row.stage as EditorDraft["stage"],
+    genre: row.genre as EditorDraft["genre"],
+    theme: (row.theme ?? "") as EditorDraft["theme"],
+    targetSkills: row.target_skills ?? "",
+    coverPath: row.cover_path,
+    assetsSource: row.assets_source as EditorDraft["assetsSource"],
+    status: row.status as EditorDraft["status"],
+    pages: rows(pages).map((p) => ({ heading: p.heading ?? "", body: p.body, imagePath: p.image_path, imageAlt: p.image_alt ?? "" })),
+    words: rows(words).map((w) => ({ word: w.word, meaning: w.meaning })),
+    questions: rows(questions).map((q) => ({ skill: q.skill, prompt: q.prompt })),
+  };
+}

@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { changeStudentPassword, saveAnswers, saveFreeReading, saveReading } from "@/lib/actions";
+import { changeStaffPassword,
+  changeStudentPassword, saveAnswers, saveFreeReading, saveReading } from "@/lib/actions";
 import {
   answerSheetQueryOptions,
   studentHomeQueryOptions,
@@ -81,12 +82,13 @@ export function StudentApp({ userId, student }: { userId: string; student: Stude
 
 /* ---------- First sign-in ---------- */
 
-function FirstPassword({ userId }: { userId: string }) {
+/** The first sign-in with a temporary password: a student's, or a staff member's made by the administrator. */
+export function FirstPassword({ userId, staff = false }: { userId: string; staff?: boolean }) {
   const m = useMessages().siraj.student.password;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [touched, setTouched] = useState(false);
-  const save = useAction(changeStudentPassword, { invalidate: [["session"]] });
+  const save = useAction(staff ? changeStaffPassword : changeStudentPassword, { invalidate: [["session"]] });
   const problem = passwordProblem(password, confirm);
   const input =
     "w-full rounded-xl border-2 border-gray-200 bg-white px-4 py-3 text-start outline-none transition-all focus:border-orange-500 focus:ring-2 focus:ring-orange-200";
@@ -365,7 +367,7 @@ function BookCover({ text, className = "h-56" }: { text: SirajText; className?: 
     return (
       <div className={`overflow-hidden bg-gray-100 ${className}`}>
         <img
-          src={`/${text.coverPath}`}
+          src={text.coverPath}
           alt={text.title}
           loading="lazy"
           className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
@@ -629,7 +631,7 @@ function Reader({
             {current?.imagePath ? (
               <figure className="mb-6 sm:float-end sm:mb-4 sm:ms-8 sm:w-56">
                 <img
-                  src={`/${current.imagePath}`}
+                  src={current.imagePath}
                   alt={current.imageAlt ?? ""}
                   className="mx-auto max-h-96 rounded-2xl border-4 border-amber-200 object-cover shadow-lg"
                 />

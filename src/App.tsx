@@ -14,6 +14,7 @@ import type { Session } from "./lib/domain";
 import { useMessages } from "./lib/messages";
 import { supabase } from "./lib/supabase";
 import { StaffApp } from "./staff/StaffApp";
+import { FirstPassword } from "./student/StudentApp";
 import { StudentApp } from "./student/StudentApp";
 
 export default function App() {
@@ -116,9 +117,18 @@ export default function App() {
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <StudentApp userId={signedIn.userId} student={signedIn.student} />
           </div>
+        ) : signedIn?.kind === "staff" && signedIn.mustChangePassword ? (
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <FirstPassword userId={signedIn.userId} staff />
+          </div>
         ) : signedIn?.kind === "staff" ? (
           <div className="w-full py-6 pe-4 ps-4 sm:pe-6 lg:pe-6 lg:ps-0">
-            <StaffApp userId={signedIn.userId} fullName={signedIn.fullName} memberships={signedIn.memberships} />
+            <StaffApp
+              userId={signedIn.userId}
+              fullName={signedIn.fullName}
+              memberships={signedIn.memberships}
+              isEditor={signedIn.isEditor}
+            />
           </div>
         ) : page === "about" ? (
           <AboutUs />

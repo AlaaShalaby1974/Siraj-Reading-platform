@@ -13,7 +13,7 @@ import type { Session } from "./lib/domain";
 import { useMessages } from "./lib/messages";
 import { supabase } from "./lib/supabase";
 import { StaffApp } from "./staff/StaffApp";
-import { ConfirmHost } from "./components/ui";
+import { ConfirmHost, Modal } from "./components/ui";
 import { FirstPassword } from "./student/StudentApp";
 import { StudentTopBar } from "./student/StudentShell";
 import { StudentApp } from "./student/StudentApp";
@@ -23,6 +23,7 @@ export default function App() {
   const queryClient = useQueryClient();
   const session = useQuery(sessionQueryOptions);
   const [page, setPage] = useState<"home" | "about">("home");
+  const [signInOpen, setSignInOpen] = useState(false);
 
   // A sign-in, sign-out or password change elsewhere (another tab included) reads the session again;
   // signing out also forgets everything read under the previous person.
@@ -45,7 +46,7 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-orange-100 bg-white/90 shadow-sm backdrop-blur-lg">
         <div
           className={`mx-auto flex h-20 items-center justify-between gap-3 ${
-            signedIn ? "max-w-none pe-4 ps-3 sm:pe-6 lg:ps-4" : "max-w-7xl px-4 sm:px-6 lg:px-8"
+            signedIn ? "max-w-none pe-4 ps-3 sm:pe-6 lg:ps-4" : "max-w-[88rem] px-5 sm:px-8"
           }`}
         >
           <button type="button" onClick={() => setPage("home")} className="flex items-center gap-3 transition-opacity hover:opacity-80">
@@ -69,7 +70,7 @@ export default function App() {
               page === "home" ? (
                 <>
                   <LandingNav />
-                  <SignInButton />
+                  <SignInButton onClick={() => setSignInOpen(true)} />
                 </>
               ) : (
                 <button type="button" onClick={() => setPage("home")} className="text-sm font-bold text-violet-700 hover:underline">
@@ -136,9 +137,16 @@ export default function App() {
         ) : (
           <>
             <Landing />
-            <div id="sign-in" className="bg-gradient-to-b from-white to-orange-50 py-16">
-              <SignIn onSignedIn={() => void queryClient.invalidateQueries({ queryKey: ["session"] })} />
-            </div>
+            {signInOpen ? (
+              <Modal title={m.site.signIn.submit} onClose={() => setSignInOpen(false)}>
+                <SignIn
+                  onSignedIn={() => {
+                    setSignInOpen(false);
+                    void queryClient.invalidateQueries({ queryKey: ["session"] });
+                  }}
+                />
+              </Modal>
+            ) : null}
           </>
         )}
       </main>

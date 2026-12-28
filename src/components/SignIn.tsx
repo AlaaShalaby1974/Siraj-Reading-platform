@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { signIn } from "@/lib/actions";
 import { useMessages } from "@/lib/messages";
-import { Card, inputClass, primaryButton } from "./ui";
+import { inputClass, primaryButton } from "./ui";
 
 /** One sign-in for everyone: a student types the user name from their card, staff their email. */
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
@@ -12,12 +12,9 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="mx-auto max-w-md px-4">
-      <div className="mb-8 text-center">
-        <h2 className="mb-2 text-3xl font-bold text-gray-900">{m.title}</h2>
-        <p className="text-gray-600">{m.intro}</p>
-      </div>
-      <Card>
+    <div className="mx-auto max-w-md">
+      <p className="mb-4 text-gray-600">{m.intro}</p>
+      <div>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -59,7 +56,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           </button>
           <p className="text-center text-xs text-gray-500">{m.forgot}</p>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }

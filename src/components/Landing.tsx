@@ -20,8 +20,8 @@ export function Landing() {
           aria-hidden="true"
           className="absolute inset-0 bg-[linear-gradient(to_left,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.8)_28%,rgba(255,255,255,0.3)_45%,rgba(255,255,255,0)_58%)] lg:[mask-image:linear-gradient(to_bottom,black_55%,transparent_88%)] max-lg:bg-[linear-gradient(to_bottom,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.85)_55%,rgba(255,255,255,0.2)_100%)]"
         />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 pb-28 pt-10 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:px-8 lg:pb-36 lg:pt-14">
-          <div className="space-y-6">
+        <div className="relative mx-auto grid max-w-[88rem] items-end gap-6 px-5 pt-10 sm:px-8 lg:min-h-[500px] lg:grid-cols-[1.05fr_1fr] lg:pt-14">
+          <div className="space-y-6 self-center pb-10 text-start lg:pb-36">
             <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-6xl">
               {m.title1}
               <span className="relative mt-2 block w-fit bg-gradient-to-l from-amber-500 to-orange-600 bg-clip-text text-transparent">
@@ -35,25 +35,25 @@ export function Landing() {
             <div className="flex flex-wrap gap-4">
               <button
                 type="button"
-                onClick={() => go("sign-in")}
-                className="flex items-center gap-2 rounded-2xl bg-gradient-to-l from-violet-700 to-indigo-600 px-7 py-3.5 text-lg font-bold text-white shadow-xl transition-transform hover:scale-[1.03]"
-              >
-                <UserRound className="h-5 w-5" />
-                {m.signIn}
-              </button>
-              <button
-                type="button"
                 onClick={() => go("schools")}
                 className="flex items-center gap-2 rounded-2xl bg-gradient-to-l from-amber-400 to-amber-300 px-7 py-3.5 text-lg font-bold text-indigo-950 shadow-xl transition-transform hover:scale-[1.03]"
               >
                 <School className="h-5 w-5" />
                 {m.subscribe}
               </button>
+              <button
+                type="button"
+                onClick={() => go("features")}
+                className="flex items-center gap-2 rounded-2xl border-2 border-violet-300 bg-white/90 px-7 py-3.5 text-lg font-bold text-violet-800 shadow-lg transition-transform hover:scale-[1.03]"
+              >
+                <BookOpen className="h-5 w-5" />
+                {m.learnMore}
+              </button>
             </div>
           </div>
-          <img src="/landing/hero.webp" alt={m.heroAlt} className="relative z-10 mx-auto w-full max-w-2xl self-end drop-shadow-[0_20px_30px_rgba(76,29,149,0.25)] lg:translate-y-10" />
+          <img src="/landing/hero.webp" alt={m.heroAlt} className="relative z-10 mx-auto -mb-2 w-full max-w-[38rem] self-end drop-shadow-[0_18px_30px_rgba(76,29,149,0.25)] lg:mx-0 lg:ms-auto lg:-mb-4 lg:max-w-[34rem]" />
         </div>
-        <svg viewBox="0 0 1440 120" className="absolute inset-x-0 bottom-0 h-20 w-full lg:h-28" preserveAspectRatio="none" aria-hidden="true">
+        <svg viewBox="0 0 1440 120" className="absolute inset-x-0 bottom-0 z-20 h-20 w-full lg:h-28" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 60 Q360 130 760 70 T1440 40 V120 H0 Z" fill="#6d28d9" />
           <path d="M0 70 Q360 140 760 80 T1440 50" fill="none" stroke="#f5c542" strokeWidth="6" />
           <path d="M0 85 Q380 150 760 95 T1440 70 V120 H0 Z" fill="#faf5ff" />
@@ -61,7 +61,7 @@ export function Landing() {
       </section>
 
       {/* Features */}
-      <section id="features" className="relative z-10 mx-auto -mt-16 max-w-7xl px-4 sm:px-6 lg:-mt-24 lg:px-8">
+      <section id="features" className="relative z-30 mx-auto -mt-16 max-w-7xl px-4 sm:px-6 lg:-mt-24 lg:px-8">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {m.features.map((feature, index) => {
             const Icon = [Library, BarChart3, BrainCircuit, Layers][index] ?? Library;
@@ -102,11 +102,11 @@ export function Landing() {
           <SectionHead icon={Users}>{m.forWhom}</SectionHead>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {m.audiences.map((audience, index) => (
-              <div key={audience.title} className="flex items-center gap-3 rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
+              <div key={audience.title} className="flex items-center gap-4 rounded-3xl border border-violet-100 bg-white p-4 shadow-[0_6px_20px_rgba(76,29,149,0.08)]">
                 <img
                   src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
                   alt=""
-                  className="h-20 w-20 shrink-0 rounded-full bg-gradient-to-b from-violet-100 to-white object-cover object-top xl:h-24 xl:w-24"
+                  className="h-20 w-20 shrink-0 rounded-full shadow-md ring-4 ring-violet-100 xl:h-24 xl:w-24"
                 />
                 <div className="min-w-0">
                   <h3 className="text-lg font-extrabold text-violet-700">{audience.title}</h3>
@@ -204,12 +204,12 @@ export function LandingNav() {
   );
 }
 
-export function SignInButton() {
+export function SignInButton({ onClick }: { onClick: () => void }) {
   const m = useMessages().landing;
   return (
     <button
       type="button"
-      onClick={() => go("sign-in")}
+      onClick={onClick}
       className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-l from-violet-700 to-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-md sm:px-5"
     >
       <UserRound className="h-4 w-4" />

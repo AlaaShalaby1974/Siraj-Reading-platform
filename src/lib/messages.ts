@@ -287,12 +287,12 @@ export const ar = {
       close: "تم",
     },
     student: {
-      nav: { home: "الرئيسية", library: "مكتبتي", assignments: "تكاليفي", progress: "تقدمي", badges: "أوسمتي", challenges: "التحديات" },
+      nav: { home: "الرئيسية", library: "مكتبتي", assignments: "تكليفاتي", progress: "تقدمي", badges: "أوسمتي", challenges: "التحديات" },
       welcome: (name: string) => `مرحبًا يا ${name}`,
       welcomeLine: "هيا نواصل رحلتنا في عالم القراءة والفهم والتحليل",
       pageTitles: {
         library: "مكتبتي",
-        assignments: "تكاليفي",
+        assignments: "تكليفاتي",
         progress: "تقدمي",
         badges: "أوسمتي وإنجازاتي",
         challenges: "التحديات",
@@ -316,7 +316,7 @@ export const ar = {
       startButton: "ابدأ القراءة",
       myReading: "أدائي في القراءة",
       finished: "القصص المقروءة",
-      assignmentsDone: "التكاليف المكتملة",
+      assignmentsDone: "التكليفات المكتملة",
       readingDays: "أيام القراءة",
       comprehension: "مستوى الفهم",
       comprehensionNone: "يظهر بعد أن ينشر معلمك نتائج أسئلة الفهم",
@@ -349,7 +349,7 @@ export const ar = {
         active: "اقرأ في 5 أيام مختلفة.",
         challenge: "حقق تحدي القراءة في أسبوع واحد.",
         explorer: "أكمل قصصًا من 3 محاور مختلفة.",
-        answers: "أجب عن أسئلة الفهم في 3 تكاليف.",
+        answers: "أجب عن أسئلة الفهم في 3 تكليفات.",
         bookworm: "أكمل قراءة 10 قصص.",
       },
       badgeProgress: (have: number, need: number) => `${have} من ${need}`,
@@ -556,7 +556,7 @@ export const ar = {
     progressLabel: "الإنجاز",
     openAssignment: "عرض التكليف",
     tasks: "مهامي اليوم",
-    allTasks: "عرض التكاليف",
+    allTasks: "عرض التكليفات",
     task: {
       review: (n: number) => `مراجعة ${n} إجابة تنتظر تقييمك`,
       reviewDone: "لا إجابات تنتظر تقييمك",
@@ -581,7 +581,7 @@ export const ar = {
     viewAll: "عرض الكل",
     newReleases: "إصدارات جديدة في المكتبة",
     viewLibrary: "عرض المكتبة",
-    schedule: "عرض التكاليف",
+    schedule: "عرض التكليفات",
   },
   team: {
     add: "إضافة عضو",
@@ -754,7 +754,7 @@ export const ar = {
     nav: {
       home: "الرئيسية",
       reading: "القراءة",
-      assignments: "التكاليف",
+      assignments: "التكليفات",
       analytics: "التحليلات",
       students: "الطلاب",
       reports: "التقارير",
@@ -771,7 +771,7 @@ export const ar = {
     pages: {
       home: { title: "مرحبًا بك في سراج", subtitle: () => "لنبنِ معًا جيلًا قارئًا، مفكرًا، ومحللًا" },
       reading: { title: "القراءة", subtitle: () => "مكتبة سراج: القصص والنصوص المنشورة لكل المراحل" },
-      assignments: { title: "التكاليف", subtitle: (klass: string) => `تكليفات القراءة ومتابعة الإنجاز — ${klass}` },
+      assignments: { title: "التكليفات", subtitle: (klass: string) => `تكليفات القراءة ومتابعة الإنجاز — ${klass}` },
       analytics: { title: "لوحة التحليلات التعليمية", subtitle: (klass: string) => `تحليل أداء القراءة وفهم النصوص — ${klass}` },
       students: { title: "الطلاب", subtitle: (klass: string) => `بيانات الطلاب ومتابعة القراءة — ${klass}` },
       reports: { title: "التقارير", subtitle: (klass: string) => `تقارير قابلة للتنزيل والطباعة — ${klass}` },

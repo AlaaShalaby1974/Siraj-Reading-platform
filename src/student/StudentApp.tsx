@@ -1,5 +1,5 @@
 /**
- * Siraj for students: sign-in pieces, «تكاليفي», the library on shelves, the reader and the questions.
+ * Siraj for students: sign-in pieces, «تكليفاتي», the library on shelves, the reader and the questions.
  * The student's pages and menu live in StudentShell.tsx.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";

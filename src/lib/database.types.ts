@@ -4328,6 +4328,58 @@ export type Database = {
           },
         ]
       }
+      siraj_school_requests: {
+        Row: {
+          contact_name: string
+          created_at: string
+          email: string
+          emirate: string | null
+          handled_by: string | null
+          id: string
+          job_title: string | null
+          message: string | null
+          notes: string | null
+          phone: string | null
+          school_name: string
+          status: string
+          students_count: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_name: string
+          created_at?: string
+          email: string
+          emirate?: string | null
+          handled_by?: string | null
+          id?: string
+          job_title?: string | null
+          message?: string | null
+          notes?: string | null
+          phone?: string | null
+          school_name: string
+          status?: string
+          students_count?: number | null
+          updated_at?: string
+        }
+        Update: {
+          contact_name?: string
+          created_at?: string
+          email?: string
+          emirate?: string | null
+          handled_by?: string | null
+          id?: string
+          job_title?: string | null
+          message?: string | null
+          notes?: string | null
+          phone?: string | null
+          school_name?: string
+          status?: string
+          students_count?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       siraj_text_pages: {
         Row: {
           body: string

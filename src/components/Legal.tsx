@@ -26,6 +26,24 @@ export function useLegalPage(): [LegalPage | null, () => void] {
   return [page, close];
 }
 
+/** Shows an e-mail address in a paragraph as a link that keeps its left-to-right order. */
+function WithLinks({ text }: { text: string }) {
+  const parts = text.split(/([\w.+-]+@[\w-]+\.[\w.]+)/);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? (
+          <a key={part} href={`mailto:${part}`} dir="ltr" className="font-semibold text-violet-700 underline">
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 export function LegalView({ page, onBack }: { page: LegalPage; onBack: () => void }) {
   const doc: LegalDocument = page === "privacy" ? PRIVACY : TERMS;
   const Icon = page === "privacy" ? ShieldCheck : FileText;
@@ -58,7 +76,7 @@ export function LegalView({ page, onBack }: { page: LegalPage; onBack: () => voi
             ) : null}
             {section.paragraphs?.map((paragraph) => (
               <p key={paragraph} className="mt-2 leading-relaxed text-gray-800">
-                {paragraph}
+                <WithLinks text={paragraph} />
               </p>
             ))}
           </section>

@@ -6289,6 +6289,7 @@ export type Database = {
         Args: { p_reason: string; p_student: string }
         Returns: string
       }
+      siraj_purge_synthetic: { Args: { p_workspace: string }; Returns: Json }
       transfer_student: {
         Args: {
           p_effective_on: string

@@ -23,6 +23,7 @@ import type {
   EditorDraft,
   EditorText,
   SchoolRequest,
+  SirajAnnouncement,
   TeamData,
 } from "./domain";
 import type { ReadingEvent } from "./analytics";
@@ -794,5 +795,66 @@ export const erasureRequestsQueryOptions = (workspaceId: string) =>
         createdAt: r.created_at,
         executedAt: r.executed_at,
       }));
+    },
+  });
+
+const ANNOUNCEMENT_COLUMNS = "id, class_id, school_id, author_id, title, body, starts_at, ends_at, created_at";
+type AnnouncementRow = {
+  id: string;
+  class_id: string | null;
+  school_id: string | null;
+  author_id: string;
+  title: string;
+  body: string;
+  starts_at: string;
+  ends_at: string | null;
+  created_at: string;
+};
+const toAnnouncement = (row: AnnouncementRow): SirajAnnouncement => ({
+  id: row.id,
+  classId: row.class_id,
+  schoolId: row.school_id,
+  authorId: row.author_id,
+  title: row.title,
+  body: row.body,
+  startsAt: row.starts_at,
+  endsAt: row.ends_at,
+  createdAt: row.created_at,
+});
+
+/** The announcements of a class and of its whole school, newest first (staff). */
+export const classAnnouncementsQueryOptions = (klass: ClassSummary) =>
+  queryOptions({
+    queryKey: ["siraj-announcements", klass.workspaceId, klass.id],
+    queryFn: async (): Promise<SirajAnnouncement[]> => {
+      const audience = klass.schoolId
+        ? `class_id.eq.${klass.id},and(class_id.is.null,school_id.eq.${klass.schoolId})`
+        : `class_id.eq.${klass.id}`;
+      const { data, error } = await supabase
+        .from("siraj_announcements")
+        .select(ANNOUNCEMENT_COLUMNS)
+        .eq("workspace_id", klass.workspaceId)
+        .or(audience)
+        .order("starts_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return (data ?? []).map(toAnnouncement);
+    },
+  });
+
+/** The current announcements for the signed-in student (the database shows only theirs, only while current). */
+export const studentAnnouncementsQueryOptions = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["siraj-announcements", workspaceId, "mine"],
+    staleTime: 60_000,
+    queryFn: async (): Promise<SirajAnnouncement[]> => {
+      const { data, error } = await supabase
+        .from("siraj_announcements")
+        .select(ANNOUNCEMENT_COLUMNS)
+        .eq("workspace_id", workspaceId)
+        .order("starts_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      return (data ?? []).map(toAnnouncement);
     },
   });

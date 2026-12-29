@@ -28,6 +28,7 @@ import {
   Upload,
   Users,
   Inbox,
+  Megaphone,
   PenSquare,
   UserCog,
 } from "lucide-react";
@@ -94,6 +95,7 @@ import { ask } from "@/components/ui";
 import { AnswersModal } from "./Answers";
 import { ContentPage, ReadingPage, SettingsPage } from "./Pages";
 import { LibraryEditorPage } from "./Library";
+import { AnnouncementsPage } from "./Announcements";
 import { ErasureCard } from "./Erasure";
 import { RequestsPage } from "./Requests";
 import { TeamPage } from "./Team";
@@ -147,6 +149,7 @@ type View =
   | "home"
   | "reading"
   | "assignments"
+  | "announcements"
   | "analytics"
   | "students"
   | "reports"
@@ -162,6 +165,7 @@ const NAV: { view: View; icon: typeof Users }[] = [
   { view: "home", icon: Home },
   { view: "reading", icon: BookOpen },
   { view: "assignments", icon: ClipboardCheck },
+  { view: "announcements", icon: Megaphone },
   { view: "analytics", icon: LineChart },
   { view: "students", icon: Users },
   { view: "reports", icon: FileText },
@@ -457,6 +461,14 @@ function ClassWorkspace({
 
   if (view === "home")
     return <HomeView ctx={ctx} workspaceId={klass.workspaceId} onOpen={onOpen} onExport={() => void exportExcel()} onAddStory={onAddStory} />;
+  if (view === "announcements")
+    return (
+      <AnnouncementsPage
+        klass={klass}
+        canSchool={role === "admin" || role === "school_lead"}
+        canClass={teaches || role === "admin" || role === "school_lead"}
+      />
+    );
   if (view === "students")
     return (
       <div className="space-y-4">

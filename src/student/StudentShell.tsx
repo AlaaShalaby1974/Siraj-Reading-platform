@@ -24,13 +24,21 @@ import {
   Star,
   Target,
   Trophy,
+  Megaphone,
 } from "lucide-react";
 import { Suspense, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Ring } from "@/components/stats";
 import { Card, Spinner } from "@/components/ui";
 import { LevelBadge } from "@/components/Level";
-import { classEventsQueryOptions, studentClassQueryOptions, studentHomeQueryOptions, studentLibraryQueryOptions, studentResultsQueryOptions } from "@/lib/data";
+import {
+  classEventsQueryOptions,
+  studentAnnouncementsQueryOptions,
+  studentClassQueryOptions,
+  studentHomeQueryOptions,
+  studentLibraryQueryOptions,
+  studentResultsQueryOptions,
+} from "@/lib/data";
 import type { SirajAssignment, SirajText, StudentSession } from "@/lib/domain";
 import { useMessages } from "@/lib/messages";
 import { DOMAINS } from "@/lib/performance";
@@ -69,6 +77,7 @@ function useStudentData(student: StudentSession) {
   const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
   const { data: events } = useSuspenseQuery(classEventsQueryOptions(student.workspaceId, [student.studentId]));
   const { data: results } = useSuspenseQuery(studentResultsQueryOptions(student.studentId));
+  const { data: announcements } = useSuspenseQuery(studentAnnouncementsQueryOptions(student.workspaceId));
   const today = todayInDubai();
   const textById = new Map(library.texts.map((text) => [text.id, text]));
   const assignedRows = assignments.map((assignment) => ({ assignment, progress: progressOf(assignment, student.studentId) }));
@@ -99,6 +108,7 @@ function useStudentData(student: StudentSession) {
   const next = openReads[0] ?? (notStarted ? { opened: { kind: "assignment", assignmentId: notStarted.id } as Opened, text: notStarted.text, progress: undefined } : null);
 
   return {
+    announcements,
     assignments,
     live,
     library,
@@ -205,9 +215,30 @@ function HomePage({ data, onRead, onView }: { data: Data; onRead: (opened: Opene
   const next = data.next;
   const percent = next?.progress && next.text.pageCount > 0 ? Math.round((next.progress.furthestPage / next.text.pageCount) * 100) : 0;
 
+  const notes = all.announcements;
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[2.1fr_1fr]">
       <div className="space-y-6">
+        {data.announcements.length > 0 ? (
+          <section className="rounded-3xl border-2 border-amber-200 bg-gradient-to-l from-amber-50 to-white p-5 shadow-[0_6px_20px_rgba(217,119,6,0.12)]">
+            <h3 className="mb-3 flex items-center gap-2 text-xl font-extrabold text-indigo-950">
+              <Megaphone className="h-6 w-6 text-amber-500" />
+              {notes.studentTitle}
+            </h3>
+            <ul className="space-y-3">
+              {data.announcements.slice(0, 3).map((item) => (
+                <li key={item.id} className="rounded-2xl bg-white/80 px-4 py-3">
+                  <p className="font-bold text-indigo-950">{item.title}</p>
+                  <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-gray-700">{item.body}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {item.classId ? notes.fromClass : notes.fromSchool} ·{" "}
+                    {new Intl.DateTimeFormat("ar-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" }).format(new Date(item.startsAt))}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Box title={m.myReading} icon={BarChart3}>
             <div className="flex items-center justify-between gap-4">

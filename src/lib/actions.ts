@@ -608,3 +608,44 @@ export async function executeErasure(id: string) {
   const { error } = await supabase.rpc("execute_erasure", { p_request: id });
   if (error) throw error;
 }
+
+/** Writes or edits an announcement; the database checks who may write to which audience. */
+export async function saveAnnouncement(input: {
+  id?: string;
+  workspaceId: string;
+  classId: string | null;
+  schoolId: string | null;
+  title: string;
+  body: string;
+  endsAt: string | null;
+}): Promise<void> {
+  if (input.id) {
+    done(
+      await supabase
+        .from("siraj_announcements")
+        .update({ title: input.title.trim(), body: input.body.trim(), ends_at: input.endsAt })
+        .eq("id", input.id)
+        .select("id")
+        .single(),
+    );
+    return;
+  }
+  done(
+    await supabase
+      .from("siraj_announcements")
+      .insert({
+        workspace_id: input.workspaceId,
+        class_id: input.classId,
+        school_id: input.classId ? null : input.schoolId,
+        title: input.title.trim(),
+        body: input.body.trim(),
+        ends_at: input.endsAt,
+      })
+      .select("id")
+      .single(),
+  );
+}
+
+export async function deleteAnnouncement(id: string): Promise<void> {
+  done(await supabase.from("siraj_announcements").delete().eq("id", id).select("id").single());
+}

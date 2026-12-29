@@ -237,3 +237,16 @@ export interface SchoolRequestForm {
   message: string;
   website: string;
 }
+
+/** A message from a teacher (to a class) or the school leadership (to a class or the whole school). */
+export interface SirajAnnouncement {
+  id: string;
+  classId: string | null;
+  schoolId: string | null;
+  authorId: string;
+  title: string;
+  body: string;
+  startsAt: string;
+  endsAt: string | null;
+  createdAt: string;
+}

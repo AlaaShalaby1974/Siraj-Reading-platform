@@ -339,6 +339,50 @@ export async function createStaff(input: {
   return { ...data.staff, fullName: input.fullName.trim(), classesAdded: data.classesAdded ?? 0 };
 }
 
+/** Adds a person who already has a staff account to the workspace, a school and classes. */
+export async function attachStaff(input: {
+  workspaceId: string;
+  email: string;
+  role: StaffRole;
+  schoolId: string | null;
+  classIds: string[];
+}): Promise<{ fullName: string; classesAdded: number }> {
+  const data = (await callAccounts({ action: "staff_attach", ...input })) as {
+    attached: { fullName: string };
+    classesAdded?: number;
+  };
+  return { fullName: data.attached.fullName, classesAdded: data.classesAdded ?? 0 };
+}
+
+/** Takes a member out of one school: their classes there go, and the school row is suspended (rows are kept). */
+export async function removeFromSchool(input: {
+  workspaceId: string;
+  memberId: string;
+  userId: string;
+  schoolId: string;
+  classIds: string[];
+}): Promise<void> {
+  if (input.classIds.length > 0) {
+    const { error } = await supabase
+      .from("class_teachers")
+      .delete()
+      .eq("workspace_id", input.workspaceId)
+      .eq("user_id", input.userId)
+      .in("class_id", input.classIds);
+    if (error) throw error;
+  }
+  done(
+    await supabase
+      .from("workspace_member_schools")
+      .update({ status: "suspended" })
+      .eq("workspace_id", input.workspaceId)
+      .eq("member_id", input.memberId)
+      .eq("school_id", input.schoolId)
+      .select("id")
+      .single(),
+  );
+}
+
 /** A new temporary password for a staff account the administrator made. */
 export async function resetStaffPassword(input: { workspaceId: string; userId: string; fullName: string }): Promise<StaffCredential> {
   const data = (await callAccounts({ action: "staff_reset", workspaceId: input.workspaceId, userId: input.userId })) as {

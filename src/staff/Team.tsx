@@ -6,9 +6,12 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Copy, KeyRound, Printer, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   addClassTeacher,
+  attachStaff,
   createStaff,
+  removeFromSchool,
   removeClassTeacher,
   resetStaffPassword,
   setMemberActive,
@@ -55,6 +58,7 @@ export function TeamPage({
   const [adding, setAdding] = useState(false);
   const [credential, setCredential] = useState<StaffCredential | null>(null);
   const [classesOf, setClassesOf] = useState<TeamMember | null>(null);
+  const [removingOf, setRemovingOf] = useState<TeamMember | null>(null);
   const invalidate = [["siraj-team", membership.workspaceId]] as const;
   const reset = useAction(resetStaffPassword, {
     onSuccess: (result) => setCredential(result),
@@ -65,6 +69,8 @@ export function TeamPage({
     active.filter((member) => roleOf(member) === role).length;
   const className = (id: string) =>
     data.classes.find((klass) => klass.id === id)?.name ?? "—";
+  const schoolName = (id: string) =>
+    data.schools.find((school) => school.id === id)?.name ?? "—";
 
   return (
     <section className="space-y-6">
@@ -122,7 +128,17 @@ export function TeamPage({
                         </span>
                       ) : null}
                     </td>
-                    <td className="py-3">{m.roles[role]}</td>
+                    <td className="py-3">
+                      {m.roles[role]}
+                      {member.schools.some((s) => s.active) ? (
+                        <span className="block text-xs text-gray-500">
+                          {member.schools
+                            .filter((s) => s.active)
+                            .map((s) => schoolName(s.schoolId))
+                            .join("، ")}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="py-3 text-gray-600">
                       {role === "teacher"
                         ? member.classIds.length === 0
@@ -149,6 +165,17 @@ export function TeamPage({
                               onClick={() => setClassesOf(member)}
                             >
                               {m.editClasses}
+                            </button>
+                          ) : null}
+                          {member.active &&
+                          !member.isAdmin &&
+                          member.schools.some((s) => s.active) ? (
+                            <button
+                              type="button"
+                              className={quietButton}
+                              onClick={() => setRemovingOf(member)}
+                            >
+                              {m.removeSchool}
                             </button>
                           ) : null}
                           {member.active &&
@@ -226,6 +253,14 @@ export function TeamPage({
           onClose={() => setCredential(null)}
         />
       ) : null}
+      {removingOf ? (
+        <RemoveFromSchool
+          workspaceId={membership.workspaceId}
+          member={removingOf}
+          data={data}
+          onClose={() => setRemovingOf(null)}
+        />
+      ) : null}
       {classesOf ? (
         <ClassesEditor
           workspaceId={membership.workspaceId}
@@ -250,6 +285,7 @@ function AddMember({
   onCreated: (credential: StaffCredential) => void;
 }) {
   const m = useMessages().team;
+  const [mode, setMode] = useState<"new" | "existing">("new");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StaffRole>("teacher");
@@ -259,12 +295,20 @@ function AddMember({
     invalidate: [["siraj-team", workspaceId]],
     onSuccess: (result) => onCreated(result),
   });
+  const attach = useAction(attachStaff, {
+    invalidate: [["siraj-team", workspaceId]],
+    onSuccess: (result) => {
+      toast.success(m.attached(result.fullName));
+      onClose();
+    },
+  });
   const schoolClasses = data.classes.filter(
     (klass) => klass.schoolId === schoolId,
   );
   const needsSchool = role !== "institution_admin";
+  const busy = create.isPending || attach.isPending;
   const ready =
-    fullName.trim().length >= 2 &&
+    (mode === "existing" || fullName.trim().length >= 2) &&
     email.includes("@") &&
     (!needsSchool || schoolId !== "");
 
@@ -280,31 +324,54 @@ function AddMember({
           <button
             type="button"
             className={primaryButton}
-            disabled={!ready || create.isPending}
-            onClick={() =>
-              create.mutate({
+            disabled={!ready || busy}
+            onClick={() => {
+              const place = {
                 workspaceId,
-                fullName,
                 email,
                 role,
                 schoolId: needsSchool ? schoolId : null,
                 classIds: role === "teacher" ? classIds : [],
-              })
-            }
+              };
+              if (mode === "existing") attach.mutate(place);
+              else create.mutate({ ...place, fullName });
+            }}
           >
-            {create.isPending ? m.creating : m.create}
+            {mode === "existing"
+              ? attach.isPending
+                ? m.attaching
+                : m.attach
+              : create.isPending
+                ? m.creating
+                : m.create}
           </button>
         </>
       }
     >
-      <label className="block space-y-1">
-        <span className="text-sm font-medium text-gray-700">{m.name}</span>
-        <input
-          className={inputClass}
-          value={fullName}
-          onChange={(event) => setFullName(event.target.value)}
-        />
-      </label>
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1">
+        {(["new", "existing"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setMode(key)}
+            className={`rounded-lg px-3 py-2 text-sm font-bold ${mode === key ? "bg-white text-violet-700 shadow" : "text-gray-600"}`}
+          >
+            {key === "new" ? m.modeNew : m.modeExisting}
+          </button>
+        ))}
+      </div>
+      {mode === "existing" ? (
+        <p className="text-sm text-gray-600">{m.existingNote}</p>
+      ) : (
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-gray-700">{m.name}</span>
+          <input
+            className={inputClass}
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
+          />
+        </label>
+      )}
       <label className="block space-y-1">
         <span className="text-sm font-medium text-gray-700">{m.email}</span>
         <input
@@ -564,6 +631,85 @@ function CredentialCard({
       <p className="text-sm leading-relaxed text-gray-600">
         {m.credentialNote}
       </p>
+    </Modal>
+  );
+}
+
+function RemoveFromSchool({
+  workspaceId,
+  member,
+  data,
+  onClose,
+}: {
+  workspaceId: string;
+  member: TeamMember;
+  data: TeamData;
+  onClose: () => void;
+}) {
+  const m = useMessages().team;
+  const remove = useAction(removeFromSchool, {
+    invalidate: [["siraj-team", workspaceId]],
+    success: m.removed,
+    onSuccess: onClose,
+  });
+  const schools = member.schools.filter((s) => s.active);
+  return (
+    <Modal
+      title={m.removeTitle(member.fullName)}
+      onClose={onClose}
+      footer={
+        <button type="button" className={quietButton} onClick={onClose}>
+          {m.cancel}
+        </button>
+      }
+    >
+      <p className="text-sm text-gray-600">{m.removeNote}</p>
+      <div className="space-y-2">
+        {schools.map((s) => {
+          const name =
+            data.schools.find((school) => school.id === s.schoolId)?.name ??
+            "—";
+          const classIds = member.classIds.filter(
+            (id) =>
+              data.classes.find((klass) => klass.id === id)?.schoolId ===
+              s.schoolId,
+          );
+          return (
+            <div
+              key={s.schoolId}
+              className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 px-4 py-3"
+            >
+              <span className="font-semibold">
+                {name}
+                <span className="ms-2 text-xs font-normal text-gray-500">
+                  {m.roles[s.role]}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                disabled={remove.isPending}
+                onClick={() => {
+                  void ask(m.removeConfirm(member.fullName, name)).then(
+                    (ok) => {
+                      if (ok)
+                        remove.mutate({
+                          workspaceId,
+                          memberId: member.memberId,
+                          userId: member.userId,
+                          schoolId: s.schoolId,
+                          classIds,
+                        });
+                    },
+                  );
+                }}
+              >
+                {m.removeFrom(name)}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </Modal>
   );
 }

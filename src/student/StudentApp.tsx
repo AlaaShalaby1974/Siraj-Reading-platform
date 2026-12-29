@@ -703,9 +703,9 @@ export function Reader({
                       <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-medium text-violet-700">{all.theme[text.theme]}</span>
                     ) : null}
                   </div>
-                  <h3 className={`text-3xl leading-snug font-extrabold sm:text-4xl ${gradientText}`}>{text.title}</h3>
-                  {text.subtitle ? <p className="text-xl text-gray-600">{text.subtitle}</p> : null}
-                  {text.summary ? <p className="text-lg leading-loose text-gray-700">{text.summary}</p> : null}
+                  <h3 className={`font-story text-4xl leading-normal font-bold sm:text-5xl ${gradientText}`}>{text.title}</h3>
+                  {text.subtitle ? <p className="font-story text-2xl text-gray-600">{text.subtitle}</p> : null}
+                  {text.summary ? <p className="font-story text-xl leading-loose text-gray-800 sm:text-2xl sm:leading-loose">{text.summary}</p> : null}
                   <p className="text-sm text-gray-500">{all.pages(total)}</p>
                   <button
                     type="button"

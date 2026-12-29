@@ -114,13 +114,13 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
           <SectionHead icon="users-2">{m.forWhom}</SectionHead>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {m.audiences.map((audience, index) => (
-              <div key={audience.title} className="flex items-end gap-3 overflow-hidden rounded-3xl bg-white pe-4 ps-3 pt-3 shadow-[0_8px_24px_rgba(76,29,149,0.12)]">
+              <div key={audience.title} className="flex items-end gap-3 overflow-hidden rounded-3xl bg-white pe-4 ps-3 pt-3 shadow-[0_8px_24px_rgba(76,29,149,0.12)] md:flex-col-reverse md:items-center md:gap-2 md:px-5 md:pt-5">
                 <img
                   src={`/landing/${["student", "teacher", "lead"][index]}.webp`}
                   alt=""
-                  className="h-24 w-auto shrink-0 object-contain object-bottom xl:h-28"
+                  className="h-24 w-auto shrink-0 object-contain object-bottom md:h-28"
                 />
-                <div className="min-w-0 flex-1 self-center pb-3 text-start">
+                <div className="min-w-0 flex-1 self-center pb-3 text-start md:pb-0 md:text-center">
                   <h3 className="text-xl font-extrabold text-violet-700">{audience.title}</h3>
                   <p className="text-[15px] leading-relaxed text-gray-700">{audience.body}</p>
                 </div>

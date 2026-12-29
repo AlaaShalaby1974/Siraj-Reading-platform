@@ -22,11 +22,13 @@ import {
   studentHomeQueryOptions,
   studentLibraryQueryOptions,
   textPagesQueryOptions,
+  textWordsQueryOptions,
 } from "@/lib/data";
 import type { SirajAssignment, SirajGenre, SirajProgress, SirajText, SirajTheme, StudentSession } from "@/lib/domain";
 import {
   chapterAt,
   isOverdue,
+  markWords,
   openingPage,
   passwordProblem,
   percentRead,
@@ -487,8 +489,12 @@ function Reader({
   const m = all.student.reader;
   const queryClient = useQueryClient();
   const { data: pages } = useSuspenseQuery(textPagesQueryOptions(text.id));
+  const { data: words } = useSuspenseQuery(textWordsQueryOptions(text.id));
   const total = pages.length;
+  // The glossary is one more screen after the last page; reading progress counts the text's pages only.
+  const last = total + (words.length > 0 ? 1 : 0);
   const [page, setPage] = useState(() => openingPage(progress, total));
+  const [openWord, setOpenWord] = useState<number | null>(null);
   const started = useRef(progress !== undefined);
   const [finished, setFinished] = useState(false);
 
@@ -501,15 +507,17 @@ function Reader({
 
   // Each page the student opens is recorded, so the teacher sees where they reached.
   useEffect(() => {
-    if (total === 0) return;
+    setOpenWord(null);
+    if (total === 0 || page > total) return;
     record.mutate({ page, started: started.current });
     if (page === total) setFinished(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
   const current = pages.find((item) => item.ordinal === page);
-  const chapter = chapterAt(pages, page);
-  const percent = total ? Math.round((page / total) * 100) : 0;
+  const glossary = page > total;
+  const chapter = glossary ? m.wordsPage : chapterAt(pages, page);
+  const percent = total ? Math.round((Math.min(page, total) / total) * 100) : 0;
   const round =
     "flex size-10 items-center justify-center rounded-full bg-gray-800 text-white transition-colors hover:bg-gray-700";
 
@@ -528,7 +536,7 @@ function Reader({
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden rounded-full bg-gray-800 px-4 py-2 text-sm font-medium text-white md:inline">
-              {m.page(page, total)}
+              {glossary ? m.wordsPage : m.page(page, total)}
             </span>
             <button
               type="button"
@@ -556,32 +564,74 @@ function Reader({
 
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-          <article className="relative min-h-[60vh] rounded-3xl bg-gradient-to-br from-orange-50 to-blue-50 p-8 shadow-2xl sm:p-12">
-            <span className="absolute end-6 top-6 text-sm font-medium text-gray-400">{page}</span>
-            {current?.heading ? (
-              <h3 className={`mb-6 text-2xl font-bold ${gradientText}`}>{current.heading}</h3>
-            ) : null}
-            {current?.imagePath ? (
-              <figure className="mb-6 sm:float-end sm:mb-4 sm:ms-8 sm:w-56">
-                <img
-                  src={current.imagePath}
-                  alt={current.imageAlt ?? ""}
-                  className="mx-auto max-h-96 rounded-2xl border-4 border-amber-200 object-cover shadow-lg"
-                />
-              </figure>
-            ) : null}
-            <p
-              className={`text-xl leading-loose whitespace-pre-wrap text-gray-800 sm:text-2xl sm:leading-loose ${
-                text.genre === "poem" ? "text-center font-medium" : ""
-              }`}
-            >
-              {current?.body ?? ""}
-            </p>
-            {finished ? (
-              <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
-                {m.doneBook}
-              </p>
-            ) : null}
+          <article className="relative min-h-[60vh] rounded-3xl bg-gradient-to-br from-orange-50 to-blue-50 p-6 shadow-2xl sm:p-12">
+            {glossary ? (
+              <>
+                <h3 className={`mb-2 text-2xl font-bold ${gradientText}`}>{m.wordsTitle}</h3>
+                <p className="mb-6 text-sm text-gray-500">{m.wordsHint}</p>
+                <dl className="grid gap-4 sm:grid-cols-2">
+                  {words.map((item) => (
+                    <div key={item.word} className="rounded-2xl border border-amber-200 bg-white/80 p-5">
+                      <dt className="mb-1 text-xl font-bold text-orange-700">{item.word}</dt>
+                      <dd className="text-lg leading-relaxed text-gray-700">{item.meaning}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : (
+              <>
+                <span className="absolute end-6 top-6 text-sm font-medium text-gray-400">{page}</span>
+                {current?.heading ? (
+                  <h3 className={`mb-6 text-2xl font-bold ${gradientText}`}>{current.heading}</h3>
+                ) : null}
+                {current?.imagePath ? (
+                  <figure className="mb-8">
+                    <img
+                      src={current.imagePath}
+                      alt={current.imageAlt ?? ""}
+                      className="mx-auto max-h-[26rem] w-auto max-w-full rounded-2xl border-4 border-amber-200 object-contain shadow-lg"
+                    />
+                  </figure>
+                ) : null}
+                <p
+                  className={`text-xl leading-loose whitespace-pre-wrap text-gray-800 sm:text-2xl sm:leading-loose ${
+                    text.genre === "poem" ? "text-center font-medium" : ""
+                  }`}
+                >
+                  {markWords(current?.body ?? "", words).map((piece, i) =>
+                    piece.word ? (
+                      <span key={i} className="relative">
+                        <button
+                          type="button"
+                          title={m.wordTip}
+                          aria-expanded={openWord === i}
+                          onClick={() => setOpenWord(openWord === i ? null : i)}
+                          className="rounded-md bg-amber-100 px-0.5 font-semibold text-orange-800 underline decoration-orange-400 decoration-dotted underline-offset-8 hover:bg-amber-200"
+                        >
+                          {piece.text}
+                        </button>
+                        {openWord === i ? (
+                          <span
+                            role="tooltip"
+                            className="absolute start-0 top-full z-10 mt-2 block w-64 rounded-xl bg-indigo-950 px-4 py-3 text-base leading-relaxed font-normal whitespace-normal text-white shadow-xl sm:w-72"
+                          >
+                            <span className="mb-1 block font-bold text-amber-300">{piece.word.word}</span>
+                            {piece.word.meaning}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span key={i}>{piece.text}</span>
+                    ),
+                  )}
+                </p>
+                {finished && page === total ? (
+                  <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
+                    {m.doneBook}
+                  </p>
+                ) : null}
+              </>
+            )}
           </article>
         </div>
       </div>
@@ -596,10 +646,10 @@ function Reader({
           >
             {m.previous}
           </button>
-          {page < total ? (
+          {page < last ? (
             <button
               type="button"
-              onClick={() => setPage((value) => Math.min(total, value + 1))}
+              onClick={() => setPage((value) => Math.min(last, value + 1))}
               className="rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-8 py-3 font-semibold text-white transition-all hover:scale-105 hover:shadow-lg"
             >
               {m.next}

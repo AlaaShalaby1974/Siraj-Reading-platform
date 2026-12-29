@@ -410,6 +410,10 @@ export const ar = {
         doneBook: "🎉 أحسنت! أكملت قراءة الكتاب!",
         close: "إغلاق",
         fullscreen: "ملء الشاشة",
+        wordsTitle: "مفردات القصة",
+        wordsHint: "الكلمات الملوّنة في القصة من هذه المفردات: اضغط أي كلمة منها لترى معناها.",
+        wordsPage: "المفردات",
+        wordTip: "اضغط لترى المعنى",
       },
       password: {
         title: "اختر كلمة مرورك",
@@ -686,6 +690,12 @@ export const ar = {
   },
   library: {
     add: "إضافة قصة",
+    import: "استيراد قصة",
+    importHint: "اختر ملف قصة (zip) أو عدة ملفات معًا؛ تدخل كل قصة بصورها ومفرداتها وأسئلتها كمسودة.",
+    importing: (done: number, total: number) => `جارٍ الاستيراد… ${done} من ${total}`,
+    imported: (n: number) => (n === 1 ? "استُوردت قصة واحدة كمسودة." : `استُوردت ${n} قصص كمسودات.`),
+    importFailed: (file: string, problem: string) => `«${file}»: ${problem}`,
+    importExists: (title: string) => `توجد في المكتبة قصة بعنوان «${title}»؛ لم تُستورد مرة ثانية.`,
     newTitle: "قصة جديدة",
     editTitle: (title: string) => `تعديل: ${title}`,
     list: "نصوص المكتبة",

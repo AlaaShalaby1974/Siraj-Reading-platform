@@ -14,8 +14,10 @@ import {
   Upload,
 } from "lucide-react";
 import { Suspense, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   deleteDraftText,
+  importStoryPackage,
   saveLibraryText,
   setTextStatus,
   uploadLibraryImage,
@@ -31,6 +33,8 @@ import type {
 import { useMessages } from "@/lib/messages";
 import { SIRAJ_GENRES, SIRAJ_STAGES, SIRAJ_THEMES } from "@/lib/siraj";
 import { libraryAssetUrl } from "@/lib/supabase";
+import { PackageProblem, readStoryPackage } from "@/lib/story-package";
+import { describeError } from "@/lib/errors";
 import { DOMAINS, domainOf } from "@/lib/performance";
 import { useAction } from "@/lib/use-action";
 import {
@@ -97,6 +101,36 @@ function TextList({
   ] as const;
   const status = useAction(setTextStatus, { invalidate });
   const remove = useAction(deleteDraftText, { invalidate });
+  const queryClient = useQueryClient();
+  const picker = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
+
+  // Each «ملف قصة» is read and checked, then saved as a draft; one bad file does not stop the others.
+  async function importFiles(files: File[]) {
+    if (files.length === 0) return;
+    const titles = new Set(texts.map((text) => text.title.trim()));
+    let imported = 0;
+    setImporting({ done: 0, total: files.length });
+    for (const [i, file] of files.entries()) {
+      try {
+        const story = await readStoryPackage(file);
+        if (titles.has(story.title)) {
+          toast.error(m.importExists(story.title));
+        } else {
+          await importStoryPackage(story);
+          titles.add(story.title);
+          imported += 1;
+        }
+      } catch (error) {
+        const problem = error instanceof PackageProblem ? error.message : describeError(error, all.errors);
+        toast.error(m.importFailed(file.name, problem), { duration: 10_000 });
+      }
+      setImporting({ done: i + 1, total: files.length });
+    }
+    setImporting(null);
+    await Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    if (imported > 0) toast.success(m.imported(imported));
+  }
 
   return (
     <section className="space-y-6">
@@ -106,15 +140,40 @@ function TextList({
             <h3 className="text-lg font-bold">{m.list}</h3>
             <p className="text-sm text-gray-500">{m.hint}</p>
           </div>
-          <button
-            type="button"
-            className={`${primaryButton} flex items-center gap-2`}
-            onClick={onNew}
-          >
-            <Plus className="h-5 w-5" />
-            {m.add}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`${quietButton} flex items-center gap-2`}
+              disabled={importing !== null}
+              title={m.importHint}
+              onClick={() => picker.current?.click()}
+            >
+              <Upload className="h-5 w-5" />
+              {importing ? m.importing(importing.done, importing.total) : m.import}
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept=".zip,application/zip"
+              multiple
+              hidden
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                event.target.value = "";
+                void importFiles(files);
+              }}
+            />
+            <button
+              type="button"
+              className={`${primaryButton} flex items-center gap-2`}
+              onClick={onNew}
+            >
+              <Plus className="h-5 w-5" />
+              {m.add}
+            </button>
+          </div>
         </div>
+        <p className="text-xs text-gray-500">{m.importHint}</p>
         {texts.length === 0 ? (
           <p className="py-6 text-center text-gray-500">{m.empty}</p>
         ) : null}

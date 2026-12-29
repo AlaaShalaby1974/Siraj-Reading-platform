@@ -2,6 +2,7 @@
 import type { EditorDraft, SchoolRequest, SchoolRequestForm, ReviewLevel, SirajAiReview, StaffCredential, StaffRole, StudentCredential } from "./domain";
 import { batches, signInAddress } from "./siraj";
 import { supabase } from "./supabase";
+import type { StoryPackage } from "./story-package";
 import type { TablesInsert } from "./database.types";
 
 function done(result: { error: unknown }): void {
@@ -564,6 +565,38 @@ export async function uploadLibraryImage(input: { textId: string; kind: "cover" 
   const uploaded = await supabase.storage.from("library").upload(name, blob, { contentType: "image/webp", upsert: false });
   if (uploaded.error) throw uploaded.error;
   return `library/${name}`;
+}
+
+/** Puts a whole «ملف قصة» in the library as a draft: the text first (to get its folder), then its
+ *  pictures, then the pages again with their pictures. Returns the new text's id. */
+export async function importStoryPackage(story: StoryPackage): Promise<string> {
+  const draft: EditorDraft = {
+    id: null,
+    title: story.title,
+    subtitle: story.subtitle,
+    summary: story.summary,
+    stage: story.stage,
+    genre: story.genre,
+    theme: story.theme,
+    targetSkills: story.targetSkills,
+    coverPath: null,
+    assetsSource: "storage",
+    status: "draft",
+    pages: story.pages.map((page) => ({ heading: page.heading, body: page.body, imagePath: null, imageAlt: "" })),
+    words: story.words,
+    questions: story.questions,
+  };
+  const textId = await saveLibraryText(draft);
+  const coverPath = story.cover ? await uploadLibraryImage({ textId, kind: "cover", file: story.cover }) : null;
+  const pages = [];
+  for (const page of story.pages) {
+    const imagePath = page.image ? await uploadLibraryImage({ textId, kind: "scene", file: page.image }) : null;
+    pages.push({ heading: page.heading, body: page.body, imagePath, imageAlt: imagePath ? page.imageAlt : "" });
+  }
+  if (coverPath || pages.some((page) => page.imagePath)) {
+    await saveLibraryText({ ...draft, id: textId, coverPath, pages });
+  }
+  return textId;
 }
 
 /** Sends a school's request from the public page: saved in the platform, then emailed to the owner. */

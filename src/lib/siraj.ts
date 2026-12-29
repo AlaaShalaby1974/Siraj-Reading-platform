@@ -354,3 +354,53 @@ export function classStats(
       .slice(0, 5),
   };
 }
+
+/* ---------- Story words in the reader ---------- */
+
+const MARKS = "[\\u064B-\\u0652\\u0670\\u0640]*";
+const LETTER = "\\u0621-\\u064A\\u0671-\\u06D3";
+
+/** A pattern that finds a story word inside the text: with or without its vowel marks, with a
+ *  leading و/ف/ب/ل/ك/ال (also optional inside a phrase: مواد الرصف → مواد رصف), any ending (ثبّت → ثبّتوا), and ة that becomes ت before an ending (عيّنة → عيّنتنا). */
+function wordPattern(word: string): string {
+  const bare = word.replace(/[\u064B-\u0652\u0670\u0640]/g, "").trim();
+  const parts = bare.split(/\s+/).map((whole) => {
+    const article = whole.startsWith("ال") && whole.length > 3;
+    const part = article ? whole.slice(2) : whole;
+    const stem = part.endsWith("ة") ? part.slice(0, -1) : part;
+    const letters = [...stem].map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + MARKS).join("");
+    const core = part.endsWith("ة") ? `${letters}[ةت]${MARKS}` : letters;
+    return article ? `(?:ال${MARKS})?${core}` : core;
+  });
+  return parts.join(`\\s+`);
+}
+
+export type TextPiece = { text: string; word?: { word: string; meaning: string } };
+
+/** Splits a page into plain pieces and story words; each word is marked once on the page (its first use). */
+export function markWords(body: string, words: readonly { word: string; meaning: string }[]): TextPiece[] {
+  const found: { start: number; end: number; word: { word: string; meaning: string } }[] = [];
+  for (const item of words) {
+    if (item.word.trim() === "") continue;
+    const pattern = new RegExp(
+      `(?<![${LETTER}])((?:و|ف)?(?:ب|ل|ك)?${MARKS})((?:ال)?${MARKS}${wordPattern(item.word)}[${LETTER}\\u064B-\\u0652]*)`,
+      "u",
+    );
+    const match = pattern.exec(body);
+    if (!match) continue;
+    const start = match.index + match[1].length;
+    const end = start + match[2].length;
+    if (found.some((other) => start < other.end && other.start < end)) continue;
+    found.push({ start, end, word: item });
+  }
+  found.sort((a, b) => a.start - b.start);
+  const pieces: TextPiece[] = [];
+  let at = 0;
+  for (const item of found) {
+    if (item.start > at) pieces.push({ text: body.slice(at, item.start) });
+    pieces.push({ text: body.slice(item.start, item.end), word: item.word });
+    at = item.end;
+  }
+  if (at < body.length) pieces.push({ text: body.slice(at) });
+  return pieces;
+}

@@ -322,6 +322,21 @@ export const textPagesQueryOptions = (textId: string) =>
     staleTime: 5 * 60_000,
   });
 
+/** The story words of a text (its glossary), in order; a student reads them once the text is published. */
+export const textWordsQueryOptions = (textId: string) =>
+  queryOptions({
+    queryKey: ["siraj-words", textId],
+    queryFn: async () =>
+      rows(
+        await supabase
+          .from("siraj_text_words")
+          .select("ordinal, word, meaning")
+          .eq("text_id", textId)
+          .order("ordinal", { ascending: true }),
+      ).map((row) => ({ word: row.word, meaning: row.meaning })),
+    staleTime: 5 * 60_000,
+  });
+
 const FREE_COLUMNS = "student_id, text_id, current_page, furthest_page, completed_at, last_read_at";
 
 /** A student's library: the published texts of their stage (all stages when their class has no grade),

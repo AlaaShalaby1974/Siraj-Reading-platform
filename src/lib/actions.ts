@@ -2,6 +2,7 @@
 import type { EditorDraft, SchoolRequest, SchoolRequestForm, ReviewLevel, SirajAiReview, StaffCredential, StaffRole, StudentCredential } from "./domain";
 import { batches, signInAddress } from "./siraj";
 import { supabase } from "./supabase";
+import type { TablesInsert } from "./database.types";
 
 function done(result: { error: unknown }): void {
   if (result.error) throw result.error;
@@ -633,6 +634,7 @@ export async function saveAnnouncement(input: {
   done(
     await supabase
       .from("siraj_announcements")
+      // author_id is not sent: the database sets it to the signed-in user (and refuses it as a column).
       .insert({
         workspace_id: input.workspaceId,
         class_id: input.classId,
@@ -640,7 +642,7 @@ export async function saveAnnouncement(input: {
         title: input.title.trim(),
         body: input.body.trim(),
         ends_at: input.endsAt,
-      })
+      } as Omit<TablesInsert<"siraj_announcements">, "author_id"> as TablesInsert<"siraj_announcements">)
       .select("id")
       .single(),
   );

@@ -90,7 +90,7 @@ export const PRIVACY: LegalDocument = {
       title: "حقوقك",
       paragraphs: [
         "يحق للطالب ووليّ أمره الاطلاع على بياناته وطلب تصحيحها أو حذفها، ويكون ذلك عن طريق المدرسة لأنها صاحبة الحساب.",
-        "وللتواصل مع إدارة المنصة: alaa.shalaby.2003@gmail.com، أو عبر نموذج «اشترك الآن للمدارس» في الصفحة الرئيسية.",
+        "وللتواصل مع إدارة المنصة: siraj.reading.ae@gmail.com، أو عبر نموذج «اشترك الآن للمدارس» في الصفحة الرئيسية.",
       ],
     },
     {
@@ -159,7 +159,7 @@ export const TERMS: LegalDocument = {
     },
     {
       title: "التواصل",
-      paragraphs: ["لأي سؤال عن هذه الشروط: alaa.shalaby.2003@gmail.com"],
+      paragraphs: ["لأي سؤال عن هذه الشروط: siraj.reading.ae@gmail.com"],
     },
   ],
 };

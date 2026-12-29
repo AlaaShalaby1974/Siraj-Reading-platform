@@ -2,8 +2,8 @@
  * The page before sign-in (the owner's second design, 28 Dec 2026). Every figure on it is true of the
  * platform; the library's size is not shown until it can be read from the library itself.
  */
-import { ArrowLeft, BarChart3, BookOpen, ChevronDown, Layers, UserRound, Users } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, BarChart3, BookOpen, ChevronDown, Layers, Play, UserRound, Users, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { publishedTextCountQueryOptions } from "@/lib/data";
@@ -15,10 +15,12 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 export function Landing({ onSignIn }: { onSignIn: () => void }) {
   const m = useMessages().landing;
   const [requesting, setRequesting] = useState(false);
+  const [watching, setWatching] = useState(false);
   const { data: textCount } = useQuery({ ...publishedTextCountQueryOptions, retry: false });
   return (
     <div className="overflow-x-clip">
       {requesting ? <SchoolRequestModal onClose={() => setRequesting(false)} /> : null}
+      {watching ? <VideoModal title={m.videoTitle} onClose={() => setWatching(false)} /> : null}
       {/* Hero: the design's scene, with the words on its plain right-hand side */}
       <section id="top" className="relative overflow-hidden bg-[#f6f2ff] lg:aspect-[1672/316] lg:min-h-[310px]">
         <img
@@ -27,12 +29,13 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
           className="absolute inset-0 hidden h-full w-full object-cover object-[0%_100%] lg:block"
         />
         <div className="relative flex items-start justify-start px-5 pb-6 pt-8 sm:px-8 lg:h-full lg:px-10 lg:pb-0 lg:pt-[1.6%]">
-          <div className="w-full max-w-[32rem] space-y-3 text-start xl:space-y-4">
+          <div className="w-full max-w-[42rem] space-y-3 text-start xl:space-y-4">
             <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-[2.6rem] xl:text-5xl">
               {m.title1}
               <span className="mt-1 block bg-gradient-to-l from-amber-600 to-orange-700 bg-clip-text text-transparent">{m.title2}</span>
             </h1>
-            <p className="border-s-4 border-amber-400 ps-3 text-lg leading-relaxed text-gray-800 lg:text-base xl:text-lg">{m.lead}</p>
+            <p className="max-w-[32rem] border-s-4 border-amber-400 ps-3 text-lg leading-relaxed text-gray-800 lg:text-base xl:text-lg">{m.lead}</p>
+
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"
@@ -49,6 +52,16 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
               >
                 <Pic name="school" className="h-6 w-6" />
                 {m.subscribe}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWatching(true)}
+                className="group flex items-center gap-2 px-1 py-2.5 text-base font-bold text-violet-800 hover:text-violet-950"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-700 text-white shadow-md transition-transform group-hover:scale-110">
+                  <Play className="ms-0.5 h-4 w-4 fill-current" />
+                </span>
+                {m.watch}
               </button>
             </div>
           </div>
@@ -228,5 +241,39 @@ export function SignInButton({ onClick }: { onClick: () => void }) {
       {m.signIn}
       <ArrowLeft className="hidden h-4 w-4 sm:block" />
     </button>
+  );
+}
+
+/** The introduction film, loaded only when the visitor asks for it. */
+function VideoModal({ title, onClose }: { title: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
+      <div className="relative w-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="إغلاق"
+          className="absolute -top-12 end-0 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-gray-800 hover:bg-white"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <video
+          src="/video/siraj-intro.mp4"
+          poster="/video/siraj-intro.jpg"
+          controls
+          autoPlay
+          playsInline
+          preload="none"
+          className="aspect-video w-full rounded-2xl bg-black shadow-2xl"
+        />
+      </div>
+    </div>
   );
 }

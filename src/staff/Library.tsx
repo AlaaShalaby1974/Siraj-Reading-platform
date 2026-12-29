@@ -76,6 +76,81 @@ export function LibraryEditorPage() {
   );
 }
 
+/**
+ * «استيراد قصة»: one or several «ملف قصة» (zip) files, each read and checked, then saved as a draft
+ * with its pictures; one bad file does not stop the others. Used in تحرير المكتبة and المحتوى.
+ */
+export function ImportButton({ label }: { label?: string }) {
+  const all = useMessages();
+  const m = all.library;
+  const queryClient = useQueryClient();
+  const picker = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
+
+  async function importFiles(files: File[]) {
+    if (files.length === 0) return;
+    setImporting({ done: 0, total: files.length });
+    let imported = 0;
+    try {
+      const texts = await queryClient.fetchQuery(editorTextsQueryOptions);
+      const titles = new Set(texts.map((text) => text.title.trim()));
+      for (const [i, file] of files.entries()) {
+        try {
+          const story = await readStoryPackage(file);
+          if (titles.has(story.title)) {
+            toast.error(m.importExists(story.title));
+          } else {
+            await importStoryPackage(story);
+            titles.add(story.title);
+            imported += 1;
+          }
+        } catch (error) {
+          const problem = error instanceof PackageProblem ? error.message : describeError(error, all.errors);
+          toast.error(m.importFailed(file.name, problem), { duration: 10_000 });
+        }
+        setImporting({ done: i + 1, total: files.length });
+      }
+    } catch (error) {
+      toast.error(describeError(error, all.errors));
+    } finally {
+      setImporting(null);
+      await Promise.all(
+        [["siraj-editor-texts"], ["siraj-library"], ["siraj-content-counts"]].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
+    }
+    if (imported > 0) toast.success(m.imported(imported));
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`${quietButton} flex items-center gap-2`}
+        disabled={importing !== null}
+        title={m.importHint}
+        onClick={() => picker.current?.click()}
+      >
+        <Upload className="h-5 w-5" />
+        {importing ? m.importing(importing.done, importing.total) : label ?? m.import}
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept=".zip,application/zip"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          void importFiles(files);
+        }}
+      />
+    </>
+  );
+}
+
 function TextList({
   onNew,
   onEdit,
@@ -95,37 +170,6 @@ function TextList({
   ] as const;
   const status = useAction(setTextStatus, { invalidate });
   const remove = useAction(deleteDraftText, { invalidate });
-  const queryClient = useQueryClient();
-  const picker = useRef<HTMLInputElement>(null);
-  const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
-
-  // Each «ملف قصة» is read and checked, then saved as a draft; one bad file does not stop the others.
-  async function importFiles(files: File[]) {
-    if (files.length === 0) return;
-    const titles = new Set(texts.map((text) => text.title.trim()));
-    let imported = 0;
-    setImporting({ done: 0, total: files.length });
-    for (const [i, file] of files.entries()) {
-      try {
-        const story = await readStoryPackage(file);
-        if (titles.has(story.title)) {
-          toast.error(m.importExists(story.title));
-        } else {
-          await importStoryPackage(story);
-          titles.add(story.title);
-          imported += 1;
-        }
-      } catch (error) {
-        const problem = error instanceof PackageProblem ? error.message : describeError(error, all.errors);
-        toast.error(m.importFailed(file.name, problem), { duration: 10_000 });
-      }
-      setImporting({ done: i + 1, total: files.length });
-    }
-    setImporting(null);
-    await Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-    if (imported > 0) toast.success(m.imported(imported));
-  }
-
   return (
     <section className="space-y-6">
       <Card className="space-y-4">
@@ -135,28 +179,7 @@ function TextList({
             <p className="text-sm text-gray-500">{m.hint}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={`${quietButton} flex items-center gap-2`}
-              disabled={importing !== null}
-              title={m.importHint}
-              onClick={() => picker.current?.click()}
-            >
-              <Upload className="h-5 w-5" />
-              {importing ? m.importing(importing.done, importing.total) : m.import}
-            </button>
-            <input
-              ref={picker}
-              type="file"
-              accept=".zip,application/zip"
-              multiple
-              hidden
-              onChange={(event) => {
-                const files = [...(event.target.files ?? [])];
-                event.target.value = "";
-                void importFiles(files);
-              }}
-            />
+            <ImportButton />
             <button
               type="button"
               className={`${primaryButton} flex items-center gap-2`}

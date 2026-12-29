@@ -32,7 +32,7 @@ import {
   PenSquare,
   UserCog,
 } from "lucide-react";
-import { Suspense, useRef, useState } from "react";
+import { Fragment, Suspense, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   archiveAssignment,
@@ -161,21 +161,23 @@ type View =
   | "settings"
   | "about";
 
-const NAV: { view: View; icon: typeof Users }[] = [
-  { view: "home", icon: Home },
-  { view: "reading", icon: BookOpen },
-  { view: "assignments", icon: ClipboardCheck },
-  { view: "announcements", icon: Megaphone },
-  { view: "analytics", icon: LineChart },
-  { view: "students", icon: Users },
-  { view: "reports", icon: FileText },
-  { view: "content", icon: Layers },
-  { view: "library", icon: PenSquare },
-  { view: "requests", icon: Inbox },
-  { view: "team", icon: UserCog },
-  { view: "acala", icon: BrainCircuit },
-  { view: "settings", icon: Settings },
-  { view: "about", icon: Info },
+/** The side menu, in groups: the class (its work), the library, the platform, the account. */
+type NavGroup = "class" | "library" | "platform" | "account" | null;
+const NAV: { view: View; icon: typeof Users; group: NavGroup }[] = [
+  { view: "home", icon: Home, group: null },
+  { view: "assignments", icon: ClipboardCheck, group: "class" },
+  { view: "announcements", icon: Megaphone, group: "class" },
+  { view: "students", icon: Users, group: "class" },
+  { view: "analytics", icon: LineChart, group: "class" },
+  { view: "reports", icon: FileText, group: "class" },
+  { view: "acala", icon: BrainCircuit, group: "class" },
+  { view: "reading", icon: BookOpen, group: "library" },
+  { view: "content", icon: Layers, group: "library" },
+  { view: "library", icon: PenSquare, group: "library" },
+  { view: "requests", icon: Inbox, group: "platform" },
+  { view: "team", icon: UserCog, group: "platform" },
+  { view: "settings", icon: Settings, group: "account" },
+  { view: "about", icon: Info, group: "account" },
 ];
 /** Pages that show the whole library or the platform, not one class. */
 const CLASSLESS: readonly View[] = ["reading", "content", "about", "library", "requests", "team"];
@@ -277,7 +279,7 @@ function Shell({
           </Suspense>
         ) : view === "content" ? (
           <Suspense fallback={<Spinner />}>
-            <ContentPage />
+            <ContentPage canEdit={isEditor} />
           </Suspense>
         ) : view === "library" && isEditor ? (
           <LibraryEditorPage />
@@ -314,31 +316,36 @@ function Shell({
       </div>
 
       <aside className="flex w-full shrink-0 flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] p-3 text-white shadow-xl lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)] lg:w-64 lg:rounded-s-none lg:rounded-e-3xl print:hidden">
-        <nav className="flex gap-1 overflow-x-auto lg:flex-col">
-          {views.map(({ view: key, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setView(key)}
-              className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-start text-sm font-semibold transition-all ${
-                view === key
-                  ? key === "acala"
-                    ? "bg-gradient-to-l from-violet-500 to-fuchsia-500 shadow-lg"
-                    : "bg-gradient-to-l from-violet-600 to-indigo-500 text-white shadow-lg ring-1 ring-white/20"
-                  : "text-indigo-100 hover:bg-white/10"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              <span className="flex flex-col">
-                {sh.nav[key]}
-                {key === "acala" ? <span className="text-[11px] font-normal opacity-80">{sh.nav.acalaNote}</span> : null}
-              </span>
-            </button>
+        <nav className="flex gap-1 overflow-x-auto lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-0.5 lg:overflow-x-visible lg:overflow-y-auto lg:pe-1 [scrollbar-width:thin]">
+          {views.map(({ view: key, icon: Icon, group }, i) => (
+            <Fragment key={key}>
+              {group && views[i - 1]?.group !== group ? (
+                <p className="hidden px-4 pt-3 pb-1 text-[11px] font-bold tracking-wide text-indigo-300/80 lg:block">{sh.navGroups[group]}</p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setView(key)}
+                aria-current={view === key ? "page" : undefined}
+                className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-2.5 text-start text-sm font-semibold transition-all ${
+                  view === key
+                    ? key === "acala"
+                      ? "bg-gradient-to-l from-violet-500 to-fuchsia-500 shadow-lg"
+                      : "bg-gradient-to-l from-violet-600 to-indigo-500 text-white shadow-lg ring-1 ring-white/20"
+                    : "text-indigo-100 hover:bg-white/10"
+                }`}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="flex flex-col">
+                  {sh.nav[key]}
+                  {key === "acala" ? <span className="text-[11px] font-normal opacity-80">{sh.nav.acalaNote}</span> : null}
+                </span>
+              </button>
+            </Fragment>
           ))}
         </nav>
-        <div className="relative mt-auto hidden h-40 overflow-hidden rounded-2xl lg:block">
+        <div className="relative mt-2 hidden h-28 shrink-0 overflow-hidden rounded-2xl lg:block [@media(max-height:820px)]:hidden">
           <StarPattern className="absolute inset-0 h-full w-full" color="#ffffff" opacity={0.16} />
-          <img src="/lantern.png" alt="" className="absolute bottom-3 left-1/2 h-24 w-20 -translate-x-1/2 object-contain opacity-80" />
+          <img src="/lantern.png" alt="" className="absolute bottom-2 left-1/2 h-20 w-16 -translate-x-1/2 object-contain opacity-80" />
         </div>
       </aside>
     </div>

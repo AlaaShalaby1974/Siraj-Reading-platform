@@ -1,5 +1,6 @@
 /** Staff pages that do not depend on one class: the reading library, the content overview and settings. */
 import { Reader, ReaderShell } from "@/student/StudentApp";
+import { ImportButton } from "./Library";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { BookOpen, BookText, Feather, FileQuestion, Layers, Library, Lightbulb, Search, Shield, UserRound } from "lucide-react";
 import { Suspense, useState } from "react";
@@ -129,7 +130,7 @@ export function TextPreview({ text, onClose }: { text: SirajText; onClose: () =>
 
 /* ---------- Content: what the library holds ---------- */
 
-export function ContentPage() {
+export function ContentPage({ canEdit = false }: { canEdit?: boolean }) {
   const all = useMessages();
   const m = all.pages.content;
   const { data: texts } = useSuspenseQuery(sirajLibraryQueryOptions);
@@ -174,6 +175,7 @@ export function ContentPage() {
       <Card className="space-y-3 overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold">{m.list}</h3>
+          {canEdit ? <ImportButton label={all.library.importContent} /> : null}
         </div>
         <table className="w-full min-w-[640px] text-sm">
           <thead className="text-gray-500">
@@ -198,7 +200,7 @@ export function ContentPage() {
             ))}
           </tbody>
         </table>
-        <p className="text-xs text-gray-500">{m.howToAdd}</p>
+        <p className="text-xs text-gray-500">{canEdit ? all.library.importHint : m.howToAdd}</p>
       </Card>
     </section>
   );

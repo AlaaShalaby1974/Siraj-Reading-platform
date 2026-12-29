@@ -414,6 +414,11 @@ export const ar = {
         wordsHint: "الكلمات الملوّنة في القصة من هذه المفردات: اضغط أي كلمة منها لترى معناها.",
         wordsPage: "المفردات",
         wordTip: "اضغط لترى المعنى",
+        coverPage: "الغلاف",
+        start: "ابدأ القراءة",
+        smaller: "تصغير الخط",
+        bigger: "تكبير الخط",
+        keysHint: "تنقّل بالأسهم ← → أو اسحب الصفحة",
       },
       password: {
         title: "اختر كلمة مرورك",
@@ -691,7 +696,8 @@ export const ar = {
   library: {
     add: "إضافة قصة",
     import: "استيراد قصة",
-    importHint: "اختر ملف قصة (zip) أو عدة ملفات معًا؛ تدخل كل قصة بصورها ومفرداتها وأسئلتها كمسودة.",
+    importContent: "استيراد قصص وكتب",
+    importHint: "اختر ملف قصة أو كتاب (zip)، أو عدة ملفات معًا؛ يدخل كل نص بصوره ومفرداته وأسئلته كمسودة في «تحرير المكتبة».",
     importing: (done: number, total: number) => `جارٍ الاستيراد… ${done} من ${total}`,
     imported: (n: number) => (n === 1 ? "استُوردت قصة واحدة كمسودة." : `استُوردت ${n} قصص كمسودات.`),
     importFailed: (file: string, problem: string) => `«${file}»: ${problem}`,
@@ -817,6 +823,7 @@ export const ar = {
     ],
   },
   shell: {
+    navGroups: { class: "صفّي", library: "المكتبة", platform: "إدارة المنصة", account: "الحساب" },
     nav: {
       home: "الرئيسية",
       reading: "القراءة",

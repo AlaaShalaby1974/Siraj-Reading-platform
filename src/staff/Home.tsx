@@ -43,13 +43,11 @@ export function HomeView({
   workspaceId,
   onOpen,
   onExport,
-  onAddStory,
 }: {
   ctx: ReportContext;
   workspaceId: string;
   onOpen: (view: HomeTarget) => void;
   onExport: () => void;
-  onAddStory?: () => void;
 }) {
   const all = useMessages();
   const d = all.dash;
@@ -244,11 +242,6 @@ export function HomeView({
         <Action icon={ClipboardCheck} onClick={() => onOpen("assignments")}>
           {d.actions.assign}
         </Action>
-        {onAddStory ? (
-          <Action icon={BookOpen} onClick={onAddStory}>
-            {d.actions.story}
-          </Action>
-        ) : null}
       </div>
     </div>
   );

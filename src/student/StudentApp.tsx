@@ -472,7 +472,7 @@ export function ReaderShell({ onClose, children }: { onClose?: () => void; child
   );
 }
 
-function Reader({
+export function Reader({
   text,
   progress,
   onClose,

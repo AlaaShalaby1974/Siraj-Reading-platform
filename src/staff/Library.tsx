@@ -65,14 +65,8 @@ const emptyDraft = (): EditorDraft => ({
   questions: [],
 });
 
-export function LibraryEditorPage({
-  startNew = false,
-}: {
-  startNew?: boolean;
-}) {
-  const [draft, setDraft] = useState<EditorDraft | null>(() =>
-    startNew ? emptyDraft() : null,
-  );
+export function LibraryEditorPage() {
+  const [draft, setDraft] = useState<EditorDraft | null>(null);
   if (draft)
     return <EditorForm initial={draft} onBack={() => setDraft(null)} />;
   return (

@@ -210,13 +210,6 @@ function Shell({
   const views = NAV.filter(
     (item) => (item.view !== "team" || role === "admin") && (item.view !== "library" || isEditor) && (item.view !== "requests" || isEditor),
   );
-  const [startNew, setStartNew] = useState(false);
-  const addStory = isEditor
-    ? () => {
-        setStartNew(true);
-        setView("library");
-      }
-    : undefined;
   const page = sh.pages[view];
   const PageIcon = NAV.find((item) => item.view === view)?.icon ?? BarChart3;
   const select = "w-full appearance-none bg-transparent text-sm font-semibold text-gray-800 outline-none";
@@ -280,14 +273,14 @@ function Shell({
 
         {view === "reading" ? (
           <Suspense fallback={<Spinner />}>
-            <ReadingPage onAddStory={addStory} />
+            <ReadingPage />
           </Suspense>
         ) : view === "content" ? (
           <Suspense fallback={<Spinner />}>
-            <ContentPage onAddStory={addStory} />
+            <ContentPage />
           </Suspense>
         ) : view === "library" && isEditor ? (
-          <LibraryEditorPage key={startNew ? "new" : "list"} startNew={startNew} />
+          <LibraryEditorPage />
         ) : view === "requests" && isEditor ? (
           <Suspense fallback={<Spinner />}>
             <RequestsPage />
@@ -309,7 +302,6 @@ function Shell({
               userId={userId}
               view={view}
               onOpen={(target) => setView(target)}
-              onAddStory={addStory}
               period={period}
               settings={(accounts) => (
                 <SettingsPage fullName={fullName} roleLabel={m.roles[role]} membership={membership} accounts={accounts} />
@@ -327,10 +319,7 @@ function Shell({
             <button
               key={key}
               type="button"
-              onClick={() => {
-                setStartNew(false);
-                setView(key);
-              }}
+              onClick={() => setView(key)}
               className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-start text-sm font-semibold transition-all ${
                 view === key
                   ? key === "acala"
@@ -376,7 +365,6 @@ function ClassWorkspace({
   userId,
   view,
   onOpen,
-  onAddStory,
   period,
   settings,
 }: {
@@ -385,7 +373,6 @@ function ClassWorkspace({
   userId: string;
   view: View;
   onOpen: (view: View) => void;
-  onAddStory?: () => void;
   period: Period;
   settings: (accounts: ReactNode) => ReactNode;
 }) {
@@ -460,7 +447,7 @@ function ClassWorkspace({
   );
 
   if (view === "home")
-    return <HomeView ctx={ctx} workspaceId={klass.workspaceId} onOpen={onOpen} onExport={() => void exportExcel()} onAddStory={onAddStory} />;
+    return <HomeView ctx={ctx} workspaceId={klass.workspaceId} onOpen={onOpen} onExport={() => void exportExcel()} />;
   if (view === "announcements")
     return (
       <AnnouncementsPage

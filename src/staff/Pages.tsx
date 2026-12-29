@@ -1,13 +1,14 @@
 /** Staff pages that do not depend on one class: the reading library, the content overview and settings. */
+import { Reader, ReaderShell } from "@/student/StudentApp";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { BookOpen, BookText, Feather, FileQuestion, Layers, Library, Lightbulb, Plus, Search, Shield, UserRound } from "lucide-react";
+import { BookOpen, BookText, Feather, FileQuestion, Layers, Library, Lightbulb, Search, Shield, UserRound } from "lucide-react";
 import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
-import { contentCountsQueryOptions, sirajLibraryQueryOptions, textPagesQueryOptions } from "@/lib/data";
+import { contentCountsQueryOptions, sirajLibraryQueryOptions } from "@/lib/data";
 import type { Membership, SirajGenre, SirajStage, SirajText, SirajTheme } from "@/lib/domain";
 import { useMessages } from "@/lib/messages";
 import { SIRAJ_GENRES, SIRAJ_STAGES, themesOf } from "@/lib/siraj";
-import { Card, Modal, Spinner } from "@/components/ui";
+import { Card, Spinner } from "@/components/ui";
 
 const tabClass = (active: boolean) =>
   `rounded-full px-5 py-2 text-sm font-semibold transition-all ${
@@ -17,7 +18,7 @@ const selectClass = "rounded-xl border border-gray-200 bg-white px-3 py-2 text-s
 
 /* ---------- Reading: the whole published library ---------- */
 
-export function ReadingPage({ onAddStory }: { onAddStory?: () => void }) {
+export function ReadingPage() {
   const all = useMessages();
   const m = all.pages.reading;
   const { data: texts } = useSuspenseQuery(sirajLibraryQueryOptions);
@@ -65,16 +66,6 @@ export function ReadingPage({ onAddStory }: { onAddStory?: () => void }) {
             </option>
           ))}
         </select>
-        {onAddStory ? (
-          <button
-            type="button"
-            onClick={onAddStory}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-transform hover:scale-[1.02]"
-          >
-            <Plus className="h-4 w-4" />
-            {all.library.add}
-          </button>
-        ) : null}
       </div>
       {shown.length === 0 ? (
         <Card className="text-center text-gray-600">{m.empty}</Card>
@@ -127,48 +118,18 @@ function Cover({ text }: { text: SirajText }) {
   );
 }
 
+/** Staff see a text exactly as a student reads it (the same reader), without recording any reading. */
 export function TextPreview({ text, onClose }: { text: SirajText; onClose: () => void }) {
-  const m = useMessages().pages.reading;
-  const { data: pages } = useSuspenseQuery(textPagesQueryOptions(text.id));
-  const [index, setIndex] = useState(0);
-  const page = pages[index];
   return (
-    <Modal
-      title={text.title}
-      onClose={onClose}
-      wide
-      footer={
-        <>
-          <span className="me-auto self-center text-sm text-gray-500">{m.page(index + 1, pages.length)}</span>
-          <button type="button" className="rounded-xl border px-4 py-2 text-sm" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-            ‹
-          </button>
-          <button type="button" className="rounded-xl border px-4 py-2 text-sm" disabled={index >= pages.length - 1} onClick={() => setIndex(index + 1)}>
-            ›
-          </button>
-        </>
-      }
-    >
-      {page ? (
-        <div className="leading-loose text-gray-800">
-          {page.heading ? <h4 className="mb-3 text-lg font-bold text-violet-700">{page.heading}</h4> : null}
-          {page.imagePath ? (
-            <img src={page.imagePath} alt={page.imageAlt ?? ""} className="mb-4 max-h-80 rounded-2xl object-cover sm:float-end sm:ms-6 sm:w-48" />
-          ) : null}
-          {page.body.split("\n\n").map((paragraph, i) => (
-            <p key={i} className="mb-3 text-lg">
-              {paragraph}
-            </p>
-          ))}
-        </div>
-      ) : null}
-    </Modal>
+    <Suspense fallback={<ReaderShell />}>
+      <Reader text={text} progress={undefined} onClose={onClose} refresh={["siraj-preview", text.id]} save={async () => {}} />
+    </Suspense>
   );
 }
 
 /* ---------- Content: what the library holds ---------- */
 
-export function ContentPage({ onAddStory }: { onAddStory?: () => void }) {
+export function ContentPage() {
   const all = useMessages();
   const m = all.pages.content;
   const { data: texts } = useSuspenseQuery(sirajLibraryQueryOptions);
@@ -213,16 +174,6 @@ export function ContentPage({ onAddStory }: { onAddStory?: () => void }) {
       <Card className="space-y-3 overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-lg font-bold">{m.list}</h3>
-          {onAddStory ? (
-            <button
-              type="button"
-              onClick={onAddStory}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-4 py-2 text-sm font-bold text-white shadow-md transition-transform hover:scale-[1.02]"
-            >
-              <Plus className="h-4 w-4" />
-              {all.library.add}
-            </button>
-          ) : null}
         </div>
         <table className="w-full min-w-[640px] text-sm">
           <thead className="text-gray-500">
@@ -247,7 +198,7 @@ export function ContentPage({ onAddStory }: { onAddStory?: () => void }) {
             ))}
           </tbody>
         </table>
-        {onAddStory ? null : <p className="text-xs text-gray-500">{m.howToAdd}</p>}
+        <p className="text-xs text-gray-500">{m.howToAdd}</p>
       </Card>
     </section>
   );

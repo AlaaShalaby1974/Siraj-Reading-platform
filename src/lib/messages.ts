@@ -615,7 +615,7 @@ export const ar = {
     },
     suggested: "من مكتبة سراج – إصدارات مقترحة لك",
     fullSchedule: "عرض الجدول الكامل",
-    actions: { export: "تصدير النتائج", report: "تقرير الصف", assign: "إنشاء تكليف", story: "إضافة قصة جديدة" },
+    actions: { export: "تصدير النتائج", report: "تقرير الصف", assign: "إنشاء تكليف" },
     continueTitle: "مستمر في القراءة",
     continueNone: "لا تكليف قائم لهذا الصف الآن.",
     continueProgress: (done: number, all: number) => `أكمل ${done} من ${all} طالبًا`,

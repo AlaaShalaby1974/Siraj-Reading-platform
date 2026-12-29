@@ -8,6 +8,8 @@ module.exports = {
       fontFamily: {
         sans: ["Tajawal", ...fontFamily.sans],
         siraj: ["Tajawal", ...fontFamily.sans],
+        // Story text: a naskh face whose vowel marks stay clear for early readers.
+        story: ["\"Noto Naskh Arabic\"", "Tajawal", ...fontFamily.serif],
       },
       borderRadius: {
         DEFAULT: "8px",

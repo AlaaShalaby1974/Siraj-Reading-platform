@@ -472,23 +472,31 @@ export function ReaderShell({ onClose, children }: { onClose?: () => void; child
   );
 }
 
+/** Story text sizes, phone then wide screen; a story opens at its stage's size (STAGE_SIZE). */
 const SIZES = [
-  "text-lg leading-loose sm:text-xl sm:leading-loose",
-  "text-xl leading-loose sm:text-2xl sm:leading-loose",
-  "text-2xl leading-loose sm:text-3xl sm:leading-loose",
-  "text-3xl leading-loose sm:text-4xl sm:leading-loose",
+  "text-[18px] sm:text-[20px]",
+  "text-[20px] sm:text-[24px]",
+  "text-[23px] sm:text-[28px]",
+  "text-[26px] sm:text-[32px]",
+  "text-[29px] sm:text-[36px]",
+  "text-[32px] sm:text-[40px]",
 ] as const;
+const STAGE_SIZE: Record<string, number> = { "1-3": 3, "4-5": 2 };
 const SIZE_KEY = "siraj-reader-size";
 
-/** The reader's text size, kept in this browser (a light per-device convenience). */
-function useReaderSize(): [number, (next: number) => void] {
+/** The reader's text size for a stage: its stage default until the student changes it, then their
+ *  choice for that stage, kept in this browser (a light per-device convenience). */
+function useReaderSize(stage: string): [number, (next: number) => void] {
+  const key = `${SIZE_KEY}-${stage}`;
   const [size, setSize] = useState(() => {
     try {
-      const saved = Number(window.localStorage.getItem(SIZE_KEY));
-      return Number.isInteger(saved) && saved >= 0 && saved < SIZES.length ? saved : 1;
+      const raw = window.localStorage.getItem(key);
+      const saved = raw === null ? NaN : Number(raw);
+      if (Number.isInteger(saved) && saved >= 0 && saved < SIZES.length) return saved;
     } catch {
-      return 1;
+      // Storage unavailable: use the stage default.
     }
+    return STAGE_SIZE[stage] ?? 1;
   });
   return [
     size,
@@ -496,7 +504,7 @@ function useReaderSize(): [number, (next: number) => void] {
       const value = Math.min(SIZES.length - 1, Math.max(0, next));
       setSize(value);
       try {
-        window.localStorage.setItem(SIZE_KEY, String(value));
+        window.localStorage.setItem(key, String(value));
       } catch {
         // Storage refused (private mode): the size holds for this visit only.
       }
@@ -532,7 +540,7 @@ export function Reader({
   // A text opened for the first time starts at its cover; a text already begun opens where it was left.
   const [page, setPage] = useState(() => (progress ? openingPage(progress, total) : 0));
   const [openWord, setOpenWord] = useState<number | null>(null);
-  const [size, setSize] = useReaderSize();
+  const [size, setSize] = useReaderSize(text.stage);
   const started = useRef(progress !== undefined);
   const [finished, setFinished] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -579,7 +587,11 @@ export function Reader({
   const spread = Boolean(current?.imagePath);
 
   const body = (
-    <p className={`${SIZES[size]} whitespace-pre-wrap text-gray-800 ${text.genre === "poem" ? "text-center font-medium" : ""}`}>
+    <p
+      className={`${SIZES[size]} font-story whitespace-pre-wrap text-gray-900 ${
+        text.stage === "1-3" ? "leading-[2.3]" : "leading-[2.05]"
+      } ${text.genre === "poem" ? "text-center font-semibold" : ""}`}
+    >
       {markWords(current?.body ?? "", words).map((piece, i) =>
         piece.word ? (
           <span key={i} className="relative">
@@ -711,8 +723,8 @@ export function Reader({
                 <dl className="grid gap-4 sm:grid-cols-2">
                   {words.map((item) => (
                     <div key={item.word} className="rounded-2xl border border-amber-200 bg-white/80 p-5">
-                      <dt className="mb-1 text-xl font-bold text-orange-700">{item.word}</dt>
-                      <dd className="text-lg leading-relaxed text-gray-700">{item.meaning}</dd>
+                      <dt className="font-story mb-1 text-2xl font-bold text-orange-700">{item.word}</dt>
+                      <dd className="font-story text-lg leading-loose text-gray-700">{item.meaning}</dd>
                     </div>
                   ))}
                 </dl>

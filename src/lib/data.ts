@@ -858,3 +858,17 @@ export const studentAnnouncementsQueryOptions = (workspaceId: string) =>
       return (data ?? []).map(toAnnouncement);
     },
   });
+
+/** How many texts the library has published: a visitor may count them, nothing more (step 26). */
+export const publishedTextCountQueryOptions = queryOptions({
+  queryKey: ["siraj-public-text-count"],
+  staleTime: 10 * 60_000,
+  queryFn: async (): Promise<number> => {
+    const { count, error } = await supabase
+      .from("siraj_texts")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "published");
+    if (error) throw error;
+    return count ?? 0;
+  },
+});

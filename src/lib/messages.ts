@@ -458,11 +458,13 @@ export const ar = {
       { title: "تحليل معرفي متقدم (ACALA)", body: "تحليل عميق لمهارات القراءة والتفكير وفق إطار ACALA." },
       { title: "محتوى منظم ومرن", body: "مصنّف حسب المراحل والمحاور ومهارات القراءة العربية." },
     ],
+    /** The first figure is counted from the library itself; until it arrives the stages are shown. */
+    textsLabel: (n: number) => (n >= 3 && n <= 10 ? "قصص ونصوص في المكتبة" : "قصة ونصًا في المكتبة"),
     facts: [
       { value: "5", label: "مراحل قرائية" },
       { value: "1–12", label: "من الصف الأول إلى الثاني عشر" },
-      { value: "7", label: "محاور للقصص والنصوص" },
       { value: "5", label: "مجالات للفهم والتحليل" },
+      { value: "7", label: "محاور للقصص والنصوص" },
     ],
     forWhom: "لمن صُمّمت منصة سراج؟",
     audiences: [

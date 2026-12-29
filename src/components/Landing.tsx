@@ -5,6 +5,8 @@
 import { ArrowLeft, BarChart3, BookOpen, ChevronDown, Layers, UserRound, Users } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { publishedTextCountQueryOptions } from "@/lib/data";
 import { useMessages } from "@/lib/messages";
 import { SchoolRequestModal } from "./SchoolRequestForm";
 
@@ -13,6 +15,7 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 export function Landing({ onSignIn }: { onSignIn: () => void }) {
   const m = useMessages().landing;
   const [requesting, setRequesting] = useState(false);
+  const { data: textCount } = useQuery({ ...publishedTextCountQueryOptions, retry: false });
   return (
     <div className="overflow-x-clip">
       {requesting ? <SchoolRequestModal onClose={() => setRequesting(false)} /> : null}
@@ -75,8 +78,8 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       {/* Facts on the purple patterned band */}
       <section className="bg-[#4a0f8f] bg-[url('/landing/band.webp')] bg-[length:100%_100%] bg-no-repeat px-4 py-7 text-white lg:py-[2.1%]">
         <div className="mx-auto grid max-w-5xl grid-cols-2 gap-y-5 md:grid-cols-4 md:divide-x md:divide-x-reverse md:divide-white/25">
-          {m.facts.map((fact, index) => {
-            const Icon = [BookOpen, Users, Layers, BarChart3][index] ?? BookOpen;
+          {(textCount ? [{ value: String(textCount), label: m.textsLabel(textCount) }, ...m.facts.slice(1)] : m.facts).map((fact, index) => {
+            const Icon = (textCount ? [BookOpen, Users, Layers, BarChart3] : [BarChart3, Users, Layers, BookOpen])[index] ?? BookOpen;
             return (
               <div key={fact.label} className="flex items-center justify-center gap-3">
                 <Icon className="h-11 w-11 shrink-0" strokeWidth={1.75} />

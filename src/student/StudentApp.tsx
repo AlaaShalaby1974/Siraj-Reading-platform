@@ -10,7 +10,9 @@ import {
   FileText,
   Feather,
   Lightbulb,
+  List,
   Maximize2,
+  Palette,
   X,
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -222,6 +224,25 @@ export function StudentLibrary({
   const onShelf = shelf === "all" ? library.texts : library.texts.filter((text) => text.genre === shelf);
   const themeList = themesOf(onShelf);
   const shown = theme === "all" || !themeList.includes(theme) ? onShelf : onShelf.filter((text) => text.theme === theme);
+  const progressFor = (id: string) => library.reading.find((row) => row.textId === id)?.progress;
+  const going = library.reading
+    .filter((row) => readingStatus(row.progress) === "reading")
+    .sort((a, b) => b.progress.lastReadAt.localeCompare(a.progress.lastReadAt))
+    .map((row) => library.texts.find((text) => text.id === row.textId))
+    .filter((text): text is SirajText => text !== undefined);
+  const fresh = [...library.texts]
+    .filter((text) => text.createdAt)
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+    .slice(0, 10);
+  const rows: { key: string; title: string; texts: SirajText[] }[] = [
+    { key: "continue", title: m.shelves.continue, texts: going },
+    { key: "new", title: m.shelves.fresh, texts: library.texts.length > 6 ? fresh : [] },
+    ...themesOf(library.texts).map((item) => ({
+      key: item,
+      title: all.theme[item],
+      texts: library.texts.filter((text) => text.theme === item),
+    })),
+  ].filter((row) => row.texts.length > 0);
   const pill = (active: boolean) =>
     `rounded-full px-4 py-2 text-sm font-medium transition-all ${
       active
@@ -242,6 +263,14 @@ export function StudentLibrary({
         <Card className="text-center text-gray-600">{m.libraryEmpty}</Card>
       ) : (
         <>
+          {rows.map((row) => (
+            <Shelf key={row.key} title={row.title}>
+              {row.texts.map((text) => (
+                <ShelfBook key={text.id} text={text} progress={progressFor(text.id)} onOpen={() => onOpen(text)} />
+              ))}
+            </Shelf>
+          ))}
+          <h3 className="mt-4 mb-4 text-xl font-bold text-gray-900">{m.shelves.all}</h3>
           <div className="mb-6 flex flex-wrap gap-2" role="tablist">
             <button type="button" role="tab" aria-selected={shelf === "all"} className={pill(shelf === "all")} onClick={() => setShelf("all")}>
               {m.all}
@@ -293,6 +322,43 @@ export function StudentLibrary({
         </>
       )}
     </section>
+  );
+}
+
+/** One shelf of the library: a titled row of covers that scrolls sideways. */
+function Shelf({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mb-8">
+      <h3 className="mb-3 flex items-center gap-2 text-xl font-bold text-gray-900">
+        <span className="h-6 w-1.5 rounded-full bg-gradient-to-b from-orange-500 to-amber-400" aria-hidden="true" />
+        {title}
+      </h3>
+      <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pt-1 pb-4 [scrollbar-width:thin]">{children}</div>
+    </section>
+  );
+}
+
+/** A book standing on a shelf: its cover, title and, once begun, how far it has been read. */
+function ShelfBook({ text, progress, onOpen }: { text: SirajText; progress: SirajProgress | undefined; onOpen: () => void }) {
+  const all = useMessages().siraj;
+  const percent = progress ? percentRead(progress, text.pageCount) : 0;
+  const done = readingStatus(progress) === "completed";
+  return (
+    <button type="button" onClick={onOpen} className="group w-36 shrink-0 snap-start text-start sm:w-44">
+      <div className="relative overflow-hidden rounded-xl shadow-md ring-1 ring-black/5 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl">
+        <BookCover text={text} className="aspect-[3/4] h-auto" />
+        {progress ? (
+          <div className="absolute inset-x-0 bottom-0 h-1.5 bg-black/20">
+            <div className="h-full bg-gradient-to-l from-orange-500 to-amber-400" style={{ width: `${percent}%` }} />
+          </div>
+        ) : null}
+        {done ? (
+          <span className="absolute end-2 top-2 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-bold text-white shadow">✓</span>
+        ) : null}
+      </div>
+      <p className="mt-2 line-clamp-2 text-sm font-bold text-gray-900 group-hover:text-orange-600">{text.title}</p>
+      <p className="text-xs text-gray-500">{all.pages(text.pageCount)}</p>
+    </button>
   );
 }
 
@@ -482,6 +548,58 @@ const SIZES = [
   "text-[32px] sm:text-[40px]",
 ] as const;
 const STAGE_SIZE: Record<string, number> = { "1-3": 3, "4-5": 2 };
+
+/** The colour of the page: warm paper (the default, easiest on the eyes), plain white, or night. */
+const PAPERS = {
+  paper: {
+    page: "bg-[#FBF6EA] text-[#2B2620] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.6)] ring-1 ring-[#E9DFC9]",
+    word: "bg-amber-100 text-orange-800 decoration-orange-400 hover:bg-amber-200",
+    muted: "text-[#8A7F6E]",
+    frame: "border-[#EADFC8]",
+    card: "border-amber-200 bg-white/70",
+  },
+  white: {
+    page: "bg-white text-gray-900 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.6)]",
+    word: "bg-amber-100 text-orange-800 decoration-orange-400 hover:bg-amber-200",
+    muted: "text-gray-400",
+    frame: "border-gray-100",
+    card: "border-amber-200 bg-amber-50/40",
+  },
+  night: {
+    page: "bg-[#1C1D22] text-[#E9E3D5] shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] ring-1 ring-white/5",
+    word: "bg-amber-400/15 text-amber-300 decoration-amber-400/70 hover:bg-amber-400/25",
+    muted: "text-gray-500",
+    frame: "border-white/10",
+    card: "border-white/10 bg-white/5",
+  },
+} as const;
+type Paper = keyof typeof PAPERS;
+const PAPER_ORDER: Paper[] = ["paper", "white", "night"];
+const PAPER_KEY = "siraj-reader-paper";
+
+function useReaderPaper(): [Paper, () => void] {
+  const [paper, setPaper] = useState<Paper>(() => {
+    try {
+      const saved = window.localStorage.getItem(PAPER_KEY);
+      if (saved && saved in PAPERS) return saved as Paper;
+    } catch {
+      // Storage unavailable: warm paper.
+    }
+    return "paper";
+  });
+  return [
+    paper,
+    () => {
+      const next = PAPER_ORDER[(PAPER_ORDER.indexOf(paper) + 1) % PAPER_ORDER.length];
+      setPaper(next);
+      try {
+        window.localStorage.setItem(PAPER_KEY, next);
+      } catch {
+        // Storage refused: the colour holds for this visit only.
+      }
+    },
+  ];
+}
 const SIZE_KEY = "siraj-reader-size";
 
 /** The reader's text size for a stage: its stage default until the student changes it, then their
@@ -541,6 +659,16 @@ export function Reader({
   const [page, setPage] = useState(() => (progress ? openingPage(progress, total) : 0));
   const [openWord, setOpenWord] = useState<number | null>(null);
   const [size, setSize] = useReaderSize(text.stage);
+  const [paper, nextPaper] = useReaderPaper();
+  const look = PAPERS[paper];
+  const [contents, setContents] = useState(false);
+  // A book's chapters: the pages that open with a heading (a story with one heading has none).
+  const chapters = pages
+    .filter((item) => item.heading)
+    .sort((a, b) => a.ordinal - b.ordinal)
+    .map((item) => ({ page: item.ordinal, title: item.heading as string }));
+  const hasChapters = chapters.length >= 3;
+  const turned = useRef(1);
   const started = useRef(progress !== undefined);
   const [finished, setFinished] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -563,7 +691,15 @@ export function Reader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  const go = (step: number) => setPage((value) => Math.min(last, Math.max(0, value + step)));
+  const go = (step: number) => {
+    turned.current = step;
+    setPage((value) => Math.min(last, Math.max(0, value + step)));
+  };
+  const jump = (target: number) => {
+    turned.current = target >= page ? 1 : -1;
+    setContents(false);
+    setPage(Math.min(last, Math.max(0, target)));
+  };
   // Arabic pages turn leftwards: ← is the next page, → the previous one.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -588,7 +724,7 @@ export function Reader({
 
   const body = (
     <p
-      className={`${SIZES[size]} font-story whitespace-pre-wrap text-gray-900 ${
+      className={`${SIZES[size]} font-story whitespace-pre-wrap ${
         text.stage === "1-3" ? "leading-[2.3]" : "leading-[2.05]"
       } ${text.genre === "poem" ? "text-center font-semibold" : ""}`}
     >
@@ -600,7 +736,7 @@ export function Reader({
               title={m.wordTip}
               aria-expanded={openWord === i}
               onClick={() => setOpenWord(openWord === i ? null : i)}
-              className="rounded-md bg-amber-100 px-0.5 font-semibold text-orange-800 underline decoration-orange-400 decoration-dotted underline-offset-8 hover:bg-amber-200"
+              className={`rounded-md px-0.5 font-semibold underline decoration-dotted underline-offset-8 ${look.word}`}
             >
               {piece.text}
             </button>
@@ -638,6 +774,14 @@ export function Reader({
             <span className="hidden rounded-full bg-gray-800 px-4 py-2 text-sm font-medium text-white md:inline">
               {cover ? m.coverPage : glossary ? m.wordsPage : m.page(page, total)}
             </span>
+            {hasChapters ? (
+              <button type="button" className={round} aria-label={m.contents} title={m.contents} onClick={() => setContents(!contents)}>
+                <List className="size-5" />
+              </button>
+            ) : null}
+            <button type="button" className={round} aria-label={m.paper} title={m.papers[paper]} onClick={nextPaper}>
+              <Palette className="size-5" />
+            </button>
             <button type="button" className={round} aria-label={m.smaller} disabled={size === 0} onClick={() => setSize(size - 1)}>
               <span className="text-sm font-bold">أ−</span>
             </button>
@@ -668,6 +812,29 @@ export function Reader({
         </div>
       </div>
 
+      {contents ? (
+        <div className="absolute inset-x-0 top-[7.5rem] z-20 mx-auto max-w-md px-4">
+          <nav aria-label={m.contents} className="max-h-[60vh] overflow-y-auto rounded-2xl bg-white p-4 text-gray-900 shadow-2xl">
+            <p className="mb-3 text-lg font-bold">{m.contents}</p>
+            <ol className="space-y-1">
+              {chapters.map((item) => (
+                <li key={item.page}>
+                  <button
+                    type="button"
+                    onClick={() => jump(item.page)}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start transition-colors hover:bg-orange-50 ${
+                      chapterAt(pages, page) === item.title && page >= item.page ? "bg-orange-50 font-bold text-orange-700" : ""
+                    }`}
+                  >
+                    <span className="font-story text-lg">{item.title}</span>
+                    <span className="text-sm text-gray-400">{item.page}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </div>
+      ) : null}
       <div
         ref={scroller}
         className="flex-1 overflow-y-auto"
@@ -683,7 +850,11 @@ export function Reader({
         }}
       >
         <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-8 ${spread ? "max-w-7xl" : "max-w-4xl"}`}>
-          <article className="relative min-h-[60vh] rounded-3xl bg-gradient-to-br from-orange-50 to-blue-50 p-6 shadow-2xl sm:p-10">
+          <article
+            key={page}
+            className={`siraj-turn relative min-h-[60vh] rounded-3xl p-6 transition-colors duration-300 sm:p-10 ${look.page}`}
+            style={{ ["--siraj-turn" as string]: turned.current > 0 ? "-18px" : "18px" }}
+          >
             {cover ? (
               <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,22rem)_1fr]">
                 {text.coverPath ? (
@@ -703,10 +874,22 @@ export function Reader({
                       <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-medium text-violet-700">{all.theme[text.theme]}</span>
                     ) : null}
                   </div>
-                  <h3 className={`font-story text-4xl leading-normal font-bold sm:text-5xl ${gradientText}`}>{text.title}</h3>
-                  {text.subtitle ? <p className="font-story text-2xl text-gray-600">{text.subtitle}</p> : null}
-                  {text.summary ? <p className="font-story text-xl leading-loose text-gray-800 sm:text-2xl sm:leading-loose">{text.summary}</p> : null}
-                  <p className="text-sm text-gray-500">{all.pages(total)}</p>
+                  <h3 className={`font-story pb-3 text-4xl leading-[1.7] font-bold sm:text-5xl ${gradientText}`}>{text.title}</h3>
+                  {text.subtitle ? <p className={`font-story text-2xl ${look.muted}`}>{text.subtitle}</p> : null}
+                  {text.summary ? <p className="font-story text-xl leading-loose sm:text-2xl sm:leading-loose">{text.summary}</p> : null}
+                  <p className={`text-sm ${look.muted}`}>
+                    {all.pages(total)}
+                    {hasChapters ? ` · ${m.chapters(chapters.length)}` : ""}
+                  </p>
+                  {progress && page === 0 && readingStatus(progress) === "reading" ? (
+                    <button
+                      type="button"
+                      onClick={() => jump(openingPage(progress, total))}
+                      className="me-3 rounded-xl border-2 border-orange-400 px-6 py-3 text-lg font-bold text-orange-600 transition-all hover:bg-orange-50"
+                    >
+                      {m.resume(openingPage(progress, total))}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => go(1)}
@@ -719,19 +902,19 @@ export function Reader({
             ) : glossary ? (
               <>
                 <h3 className={`mb-2 text-2xl font-bold ${gradientText}`}>{m.wordsTitle}</h3>
-                <p className="mb-6 text-sm text-gray-500">{m.wordsHint}</p>
+                <p className={`mb-6 text-sm ${look.muted}`}>{m.wordsHint}</p>
                 <dl className="grid gap-4 sm:grid-cols-2">
                   {words.map((item) => (
-                    <div key={item.word} className="rounded-2xl border border-amber-200 bg-white/80 p-5">
+                    <div key={item.word} className={`rounded-2xl border p-5 ${look.card}`}>
                       <dt className="font-story mb-1 text-2xl font-bold text-orange-700">{item.word}</dt>
-                      <dd className="font-story text-lg leading-loose text-gray-700">{item.meaning}</dd>
+                      <dd className="font-story text-lg leading-loose opacity-80">{item.meaning}</dd>
                     </div>
                   ))}
                 </dl>
               </>
             ) : (
               <>
-                <span className="absolute end-6 top-5 text-sm font-medium text-gray-400">{page}</span>
+                <span className={`absolute inset-x-0 bottom-4 text-center text-sm font-medium ${look.muted}`}>— {page} —</span>
                 <div className={spread ? "grid items-start gap-8 lg:grid-cols-2 lg:gap-12" : ""}>
                   <div className={spread ? "lg:order-1" : ""}>
                     {current?.heading ? (
@@ -744,14 +927,14 @@ export function Reader({
                       <img
                         src={current.imagePath}
                         alt={current.imageAlt ?? ""}
-                        className="mx-auto max-h-[26rem] w-auto max-w-full rounded-2xl border-4 border-amber-200 object-contain shadow-lg lg:max-h-[calc(100vh-17rem)]"
+                        className={`mx-auto max-h-[26rem] w-auto max-w-full rounded-2xl border-4 object-contain shadow-lg lg:max-h-[calc(100vh-17rem)] ${look.frame}`}
                       />
                     </figure>
                   ) : null}
                 </div>
                 {finished && page === total ? (
                   <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
-                    {m.doneBook}
+                    {text.genre === "book" ? m.doneBook : m.done}
                   </p>
                 ) : null}
               </>

@@ -38,3 +38,23 @@ body {
     print-color-adjust: exact;
   }
 }
+
+/* The reader turns a page: the new page slides in a little from the side it comes from. */
+@keyframes siraj-turn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--siraj-turn, -18px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.siraj-turn {
+  animation: siraj-turn 0.35s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .siraj-turn {
+    animation: none;
+  }
+}

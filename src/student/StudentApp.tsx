@@ -243,7 +243,9 @@ export function StudentLibrary({
       title: all.theme[item],
       texts: library.texts.filter((text) => text.theme === item),
     })),
-  ].filter((row) => row.texts.length > 0);
+  ]
+    // A theme shelf with one or two books looks empty; those books stay in the full catalogue below.
+    .filter((row) => row.texts.length >= (themesOf(library.texts).includes(row.key as never) ? 3 : 1));
   const pill = (active: boolean) =>
     `rounded-full px-4 py-2 text-sm font-medium transition-all ${
       active
@@ -719,6 +721,13 @@ export function Reader({
   const glossary = page > total;
   const chapter = cover ? all.genre[text.genre] : glossary ? m.wordsPage : chapterAt(pages, page) ?? all.genre[text.genre];
   const percent = total ? Math.round((Math.min(Math.max(page, 0), total) / total) * 100) : 0;
+  // Fetch the next two pages' pictures ahead, so a page never shows its text before its picture.
+  useEffect(() => {
+    for (const ahead of [page, page + 1]) {
+      const path = pages[ahead]?.imagePath;
+      if (path) new Image().src = path;
+    }
+  }, [page, pages]);
   const round =
     "flex size-10 items-center justify-center rounded-full bg-gray-800 text-white transition-colors hover:bg-gray-700 disabled:opacity-40";
   const spread = Boolean(current?.imagePath);

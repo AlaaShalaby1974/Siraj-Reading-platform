@@ -29,6 +29,7 @@ export type StoryPackage = {
   genre: SirajGenre;
   theme: SirajTheme | "";
   targetSkills: string;
+  collection: "heritage" | null;
   cover: File | null;
   pages: { heading: string; body: string; image: File | null; imageAlt: string }[];
   words: { word: string; meaning: string }[];
@@ -117,6 +118,7 @@ export async function readStoryPackage(file: File): Promise<StoryPackage> {
     genre,
     theme,
     targetSkills: text(raw.targetSkills),
+    collection: text(raw.collection) === "heritage" ? "heritage" : null,
     cover: picture(cover, "الغلاف"),
     pages,
     words,

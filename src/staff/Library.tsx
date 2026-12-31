@@ -210,7 +210,12 @@ function TextList({
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-indigo-950">{text.title}</p>
+                <p className="font-bold text-indigo-950">
+                  {text.title}
+                  {text.collection === "heritage" ? (
+                    <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{all.siraj.student.shelves.heritage}</span>
+                  ) : null}
+                </p>
                 <p className="text-xs text-gray-500">
                   {all.siraj.stage[text.stage]} · {all.siraj.genre[text.genre]}
                   {text.theme ? ` · ${all.siraj.theme[text.theme]}` : ""} ·{" "}

@@ -377,7 +377,7 @@ export const ar = {
       libraryEmpty: "لا توجد كتب في مكتبة مرحلتك بعد.",
       backToLibrary: "العودة إلى المكتبة",
       libraryTitle: "المكتبة الرقمية",
-      shelves: { continue: "أكمل القراءة", fresh: "جديد في المكتبة", all: "كل ما في مكتبتك" },
+      shelves: { continue: "أكمل القراءة", fresh: "جديد في المكتبة", heritage: "من كنوز الأدب العربي", all: "كل ما في مكتبتك" },
       all: "الكل",
       progressLabel: "التقدم",
       footer: "رحلة القراءة تبدأ هنا",

@@ -190,7 +190,7 @@ export const rosterQueryOptions = (klass: ClassSummary) =>
 
 /* ---------- Library and reading ---------- */
 
-const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path, assets_source, created_at";
+const TEXT_COLUMNS = "id, title, summary, stage, genre, theme, subtitle, cover_path, assets_source, collection, created_at";
 
 async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
   // Published only: the platform editor also sees drafts under RLS, but drafts never reach a shelf.
@@ -220,6 +220,7 @@ async function loadTexts(textIds?: readonly string[]): Promise<SirajText[]> {
     subtitle: text.subtitle,
     coverPath: libraryAssetUrl(text.cover_path, text.assets_source),
     createdAt: text.created_at,
+    collection: text.collection === "heritage" ? "heritage" : null,
     pageCount: pages.filter((page) => page.text_id === text.id).length,
   }));
 }
@@ -581,7 +582,7 @@ export const editorTextsQueryOptions = queryOptions({
     const texts = rows(
       await supabase
         .from("siraj_texts")
-        .select("id, title, subtitle, summary, stage, genre, theme, target_skills, status, cover_path, assets_source, created_at")
+        .select("id, title, subtitle, summary, stage, genre, theme, target_skills, status, cover_path, assets_source, collection, created_at")
         .order("created_at", { ascending: false }),
     );
     if (texts.length === 0) return [];
@@ -602,6 +603,7 @@ export const editorTextsQueryOptions = queryOptions({
       status: text.status as EditorText["status"],
       coverPath: libraryAssetUrl(text.cover_path, text.assets_source),
       assetsSource: text.assets_source as EditorText["assetsSource"],
+      collection: text.collection === "heritage" ? "heritage" : null,
       pageCount: pages.filter((row) => row.text_id === text.id).length,
       questionCount: questions.filter((row) => row.text_id === text.id).length,
     }));

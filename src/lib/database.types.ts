@@ -4550,6 +4550,7 @@ export type Database = {
       siraj_texts: {
         Row: {
           assets_source: string
+          collection: string | null
           cover_path: string | null
           created_at: string
           genre: string
@@ -4565,6 +4566,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assets_source?: string
+          collection?: string | null
           cover_path?: string | null
           created_at?: string
           genre: string
@@ -4579,6 +4581,7 @@ export type Database = {
         }
         Update: {
           assets_source?: string
+          collection?: string | null
           cover_path?: string | null
           created_at?: string
           genre?: string

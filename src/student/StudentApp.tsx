@@ -237,6 +237,7 @@ export function StudentLibrary({
   const rows: { key: string; title: string; texts: SirajText[] }[] = [
     { key: "continue", title: m.shelves.continue, texts: going },
     { key: "new", title: m.shelves.fresh, texts: library.texts.length > 6 ? fresh : [] },
+    { key: "heritage", title: m.shelves.heritage, texts: library.texts.filter((text) => text.collection === "heritage") },
     ...themesOf(library.texts).map((item) => ({
       key: item,
       title: all.theme[item],

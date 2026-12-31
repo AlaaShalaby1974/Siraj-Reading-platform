@@ -90,6 +90,8 @@ export type SirajText = {
   coverPath: string | null;
   /** When the text entered the library (for "new in the library"). */
   createdAt?: string;
+  /** "heritage" for retellings of classic Arabic literature (the «من كنوز الأدب العربي» shelf). */
+  collection?: "heritage" | null;
   pageCount: number;
 };
 
@@ -188,6 +190,7 @@ export type EditorText = {
   status: "draft" | "published";
   coverPath: string | null;
   assetsSource: "site" | "storage";
+  collection: "heritage" | null;
   pageCount: number;
   questionCount: number;
 };

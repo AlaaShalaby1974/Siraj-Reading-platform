@@ -587,6 +587,9 @@ export async function importStoryPackage(story: StoryPackage): Promise<string> {
     questions: story.questions,
   };
   const textId = await saveLibraryText(draft);
+  if (story.collection) {
+    done(await supabase.from("siraj_texts").update({ collection: story.collection }).eq("id", textId).select("id").single());
+  }
   const coverPath = story.cover ? await uploadLibraryImage({ textId, kind: "cover", file: story.cover }) : null;
   const pages = [];
   for (const page of story.pages) {

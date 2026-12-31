@@ -786,11 +786,18 @@ function AssignModal({ roster, userId, onClose }: { roster: ClassRoster; userId:
   const m = all.siraj.assignDialog;
   const s = all.staff.assign;
   const { data: library } = useSuspenseQuery(sirajLibraryQueryOptions);
+  const { data: classes } = useSuspenseQuery(classesQueryOptions(roster.klass.workspaceId, userId));
+  // A teacher with several classes chooses which one gets the reading; the class open on the page comes first.
+  const mine = classes.filter((item) => item.teaches);
+  const choices = mine.some((item) => item.id === roster.klass.id) || mine.length === 0 ? (mine.length ? mine : [roster.klass]) : [roster.klass, ...mine];
+  const [classId, setClassId] = useState(roster.klass.id);
+  const target = choices.find((item) => item.id === classId) ?? roster.klass;
+  const classLabel = (item: ClassSummary) => `${item.name}${item.schoolName ? ` — ${item.schoolName}` : ""}`;
   const [text, setText] = useState<SirajText | null>(null);
   const [dueOn, setDueOn] = useState("");
   const [note, setNote] = useState("");
   const assign = useAction(assignText, {
-    invalidate: [["siraj-class", roster.klass.workspaceId, roster.klass.id]],
+    invalidate: [["siraj-class", roster.klass.workspaceId]],
     onSuccess: onClose,
   });
 
@@ -811,8 +818,8 @@ function AssignModal({ roster, userId, onClose }: { roster: ClassRoster; userId:
             onClick={() =>
               text &&
               assign.mutate({
-                workspaceId: roster.klass.workspaceId,
-                classId: roster.klass.id,
+                workspaceId: target.workspaceId,
+                classId: target.id,
                 textId: text.id,
                 userId,
                 dueOn,
@@ -825,6 +832,20 @@ function AssignModal({ roster, userId, onClose }: { roster: ClassRoster; userId:
         </>
       }
     >
+      <label className="block space-y-1 rounded-2xl border-2 border-violet-100 bg-violet-50 p-3">
+        <span className="text-sm font-bold text-violet-900">{s.classLabel}</span>
+        {choices.length > 1 ? (
+          <select className={inputClass} value={target.id} onChange={(event) => setClassId(event.target.value)}>
+            {choices.map((item) => (
+              <option key={item.id} value={item.id}>
+                {classLabel(item)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="font-semibold text-gray-900">{classLabel(target)}</p>
+        )}
+      </label>
       {shelves(library).map((shelf) => (
         <div key={shelf.genre} className="space-y-2">
           <h4 className="font-bold text-gray-700">{all.siraj.shelf[shelf.genre]}</h4>

@@ -383,7 +383,7 @@ export function markWords(body: string, words: readonly { word: string; meaning:
   for (const item of words) {
     if (item.word.trim() === "") continue;
     const pattern = new RegExp(
-      `(?<![${LETTER}])((?:و|ف)?(?:ب|ل|ك)?${MARKS})((?:ال)?${MARKS}${wordPattern(item.word)}[${LETTER}\\u064B-\\u0652]*)`,
+      `(?<![${LETTER}\\u064B-\\u0652\\u0670\\u0640])((?:و|ف)?(?:ب|ل|ك)?${MARKS})((?:ال)?${MARKS}${wordPattern(item.word)}[${LETTER}\\u064B-\\u0652]*)`,
       "u",
     );
     const match = pattern.exec(body);

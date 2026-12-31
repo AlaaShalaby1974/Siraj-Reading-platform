@@ -321,6 +321,7 @@ export const ar = {
       challengeMet: "أحسنت! حققت تحدي هذا الأسبوع.",
       challengeWeek: (from: string, to: string) => `من ${from} إلى ${to}`,
       challengeHistory: "الأسابيع السابقة",
+      challengeHistoryEmpty: "ستظهر هنا أسابيعك السابقة بعد أوّل أسبوع قراءة لك.",
       continueTitle: "أكمل قراءتك",
       continueNone: "لا قراءة مفتوحة الآن. اختر قصة من مكتبتك!",
       continueButton: "تابع القراءة",

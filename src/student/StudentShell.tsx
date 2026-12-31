@@ -488,12 +488,17 @@ function BadgesPage({ data }: { data: Data }) {
 
 function ChallengesPage({ data }: { data: Data }) {
   const m = useMessages().siraj.student;
+  // Past weeks from the first one with any reading; empty weeks before the student started are not shown.
+  const past = data.history.slice(1);
+  const oldest = past.reduce((at, week, index) => (week.done > 0 ? index : at), -1);
+  const weeks = past.slice(0, oldest + 1);
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Challenge data={data} />
       <Box title={m.challengeHistory} icon={CalendarDays}>
+        {weeks.length === 0 ? <p className="py-4 text-center text-sm text-gray-500">{m.challengeHistoryEmpty}</p> : null}
         <ul className="divide-y divide-gray-100">
-          {data.history.slice(1).map((week) => (
+          {weeks.map((week) => (
             <li key={week.from} className="flex items-center gap-3 py-2.5 text-sm">
               {week.met ? <Trophy className="h-5 w-5 text-amber-500" /> : <Target className="h-5 w-5 text-gray-300" />}
               <span className="flex-1 text-gray-700">{m.challengeWeek(shortDate(week.from), shortDate(week.to))}</span>

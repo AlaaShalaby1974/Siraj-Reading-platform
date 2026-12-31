@@ -46,7 +46,7 @@ import {
 } from "@/lib/siraj";
 import { useAction } from "@/lib/use-action";
 import { useMessages } from "@/lib/messages";
-import { Card, Modal, SectionTitle, gradientText, inputClass, primaryButton as primary, continueButton as cont, quietButton } from "@/components/ui";
+import { Card, Modal, gradientText, inputClass, primaryButton as primary, continueButton as cont, quietButton } from "@/components/ui";
 import { LevelBadge } from "@/components/Level";
 import { Logo } from "@/components/Logo";
 
@@ -164,7 +164,6 @@ export function StudentAssignments({
   const [asking, setAsking] = useState<SirajAssignment | null>(null);
   return (
     <section className="mb-12">
-      <SectionTitle>{m.tabs.assignments}</SectionTitle>
       {live.length === 0 ? (
         <Card className="text-center text-gray-600">{m.empty}</Card>
       ) : (
@@ -405,7 +404,7 @@ function ShelfBook({
           </div>
         ) : null}
         {done ? (
-          <span className="absolute end-2 top-2 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-bold text-white shadow">✓</span>
+          <span className="absolute bottom-3 end-2 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-bold text-white shadow">✓</span>
         ) : null}
         {badge}
       </div>

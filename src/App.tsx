@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { AboutUs } from "./components/AboutUs";
 import { Footer } from "./components/Footer";
 import { LegalView, useLegalPage } from "./components/Legal";
@@ -13,11 +13,18 @@ import { sessionQueryOptions } from "./lib/data";
 import type { Session } from "./lib/domain";
 import { useMessages } from "./lib/messages";
 import { supabase } from "./lib/supabase";
-import { StaffApp } from "./staff/StaffApp";
 import { ConfirmHost, Modal } from "./components/ui";
-import { FirstPassword } from "./student/StudentApp";
-import { StudentTopBar } from "./student/StudentShell";
-import { StudentApp } from "./student/StudentApp";
+
+// The signed-in areas load only after sign-in, so visitors to the public pages download far less.
+const StaffApp = lazy(() => import("./staff/StaffApp").then((mod) => ({ default: mod.StaffApp })));
+const StudentApp = lazy(() => import("./student/StudentApp").then((mod) => ({ default: mod.StudentApp })));
+const FirstPassword = lazy(() => import("./student/StudentApp").then((mod) => ({ default: mod.FirstPassword })));
+const StudentTopBar = lazy(() => import("./student/StudentShell").then((mod) => ({ default: mod.StudentTopBar })));
+const pageFallback = (
+  <div className="flex justify-center py-24">
+    <Spinner />
+  </div>
+);
 
 export default function App() {
   const m = useMessages();
@@ -86,7 +93,9 @@ export default function App() {
             ) : (
               <>
                 {signedIn.kind === "student" && signedIn.student ? (
-                  <StudentTopBar student={signedIn.student} />
+                  <Suspense fallback={null}>
+                    <StudentTopBar student={signedIn.student} />
+                  </Suspense>
                 ) : name ? (
                   <div className="hidden items-center gap-2 rounded-full bg-gradient-to-l from-orange-100 to-blue-100 px-4 py-2 sm:flex">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-blue-500 text-sm font-bold text-white">
@@ -127,20 +136,26 @@ export default function App() {
           </div>
         ) : signedIn?.kind === "student" ? (
           <div className="w-full pe-4 ps-4 sm:pe-6 lg:pe-6 lg:ps-0">
-            <StudentApp userId={signedIn.userId} student={signedIn.student} />
+            <Suspense fallback={pageFallback}>
+              <StudentApp userId={signedIn.userId} student={signedIn.student} />
+            </Suspense>
           </div>
         ) : signedIn?.kind === "staff" && signedIn.mustChangePassword ? (
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <FirstPassword userId={signedIn.userId} staff />
+            <Suspense fallback={pageFallback}>
+              <FirstPassword userId={signedIn.userId} staff />
+            </Suspense>
           </div>
         ) : signedIn?.kind === "staff" ? (
           <div className="w-full py-6 pe-4 ps-4 sm:pe-6 lg:pe-6 lg:ps-0">
-            <StaffApp
-              userId={signedIn.userId}
-              fullName={signedIn.fullName}
-              memberships={signedIn.memberships}
-              isEditor={signedIn.isEditor}
-            />
+            <Suspense fallback={pageFallback}>
+              <StaffApp
+                userId={signedIn.userId}
+                fullName={signedIn.fullName}
+                memberships={signedIn.memberships}
+                isEditor={signedIn.isEditor}
+              />
+            </Suspense>
           </div>
         ) : page === "about" ? (
           <AboutUs />

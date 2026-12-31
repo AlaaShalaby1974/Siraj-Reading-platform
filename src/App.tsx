@@ -160,6 +160,8 @@ export default function App() {
           </>
         )}
       </main>
+      {/* Students on a phone have a fixed tab bar at the bottom; keep the footer clear of it. */}
+      <div className={signedIn?.kind === "student" ? "bg-[#1e0b46] pb-20 lg:pb-0" : ""}>
       <Footer
         onHome={
           signedIn
@@ -171,6 +173,7 @@ export default function App() {
               }
         }
       />
+      </div>
       <ConfirmHost />
     </div>
   );

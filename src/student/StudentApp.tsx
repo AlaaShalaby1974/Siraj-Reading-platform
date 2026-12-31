@@ -257,8 +257,7 @@ export function StudentLibrary({
 
   return (
     <section>
-      <SectionTitle>{m.libraryTitle}</SectionTitle>
-      <p className="-mt-4 mb-5 text-gray-600">
+      <p className="mb-5 text-gray-600">
         {m.libraryIntro}
         {library.stages.length > 0
           ? ` ${m.libraryStage(library.stages.map((stage) => all.stage[stage]).join("، "))}`

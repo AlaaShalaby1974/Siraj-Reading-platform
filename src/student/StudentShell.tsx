@@ -144,18 +144,18 @@ function Shell({ student }: { student: StudentSession }) {
   const firstName = student.displayName.trim().split(/\s+/)[0] ?? student.displayName;
 
   return (
-    <div className="flex flex-col gap-6 py-6 lg:flex-row-reverse lg:items-start">
+    <div className="flex flex-col gap-6 pt-4 pb-6 sm:py-6 lg:flex-row-reverse lg:items-start">
       <div className="min-w-0 flex-1 space-y-6">
         <section className="relative overflow-hidden rounded-3xl border border-violet-100 bg-violet-50 shadow-[0_8px_30px_rgba(76,29,149,0.12)] lg:h-[172px]">
           <picture>
             <source media="(min-width: 1024px) and (max-width: 1599px)" srcSet="/header-banner-laptop.webp" />
             <img src="/header-banner.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-right lg:object-left" />
           </picture>
-          <div className="relative flex min-h-[180px] flex-col justify-center gap-2 px-8 py-5 lg:h-full lg:min-h-0 lg:w-fit lg:pe-28 lg:[text-shadow:0_0_10px_rgba(255,255,255,1),0_0_18px_rgba(255,255,255,0.9)]">
-            <h1 className="text-3xl font-extrabold text-indigo-950 min-[1340px]:text-4xl">
+          <div className="relative flex min-h-[110px] flex-col justify-center gap-1 px-5 py-4 sm:min-h-[180px] sm:gap-2 sm:px-8 sm:py-5 lg:h-full lg:min-h-0 lg:w-fit lg:pe-28 lg:[text-shadow:0_0_10px_rgba(255,255,255,1),0_0_18px_rgba(255,255,255,0.9)]">
+            <h1 className="text-2xl font-extrabold text-indigo-950 sm:text-3xl min-[1340px]:text-4xl">
               {view === "home" ? `${m.welcome(firstName)} 👋` : m.pageTitles[view]}
             </h1>
-            <p className="text-lg text-gray-700">{m.welcomeLine}</p>
+            <p className={`text-base text-gray-700 sm:block sm:text-lg ${view === "home" ? "" : "hidden"}`}>{m.welcomeLine}</p>
           </div>
         </section>
 
@@ -167,19 +167,23 @@ function Shell({ student }: { student: StudentSession }) {
         {view === "challenges" ? <ChallengesPage data={data} /> : null}
       </div>
 
-      <aside className="flex w-full shrink-0 flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] p-3 text-white shadow-xl lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)] lg:w-60 lg:rounded-s-none lg:rounded-e-3xl">
-        <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+      <aside className="fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_30px_rgba(30,27,75,0.35)] lg:w-full lg:rounded-3xl lg:p-3 lg:shadow-xl lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)] lg:w-60 lg:rounded-s-none lg:rounded-e-3xl">
+        <nav className="grid grid-cols-6 gap-0.5 lg:flex lg:flex-col lg:gap-1">
           {NAV.map(({ view: key, icon: Icon }) => (
             <button
               key={key}
               type="button"
-              onClick={() => setView(key)}
-              className={`flex shrink-0 items-center gap-3 rounded-2xl px-4 py-3 text-start text-base font-bold transition-all ${
+              onClick={() => {
+                setView(key);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              aria-current={view === key ? "page" : undefined}
+              className={`flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[11px] font-bold transition-all lg:shrink-0 lg:flex-row lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-3 lg:text-start lg:text-base ${
                 view === key ? "bg-gradient-to-l from-violet-600 to-indigo-500 shadow-lg ring-1 ring-white/20" : "text-indigo-100 hover:bg-white/10"
               }`}
             >
-              <Icon className="h-5 w-5" />
-              {m.nav[key]}
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className="max-w-full truncate">{m.nav[key]}</span>
             </button>
           ))}
         </nav>

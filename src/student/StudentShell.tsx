@@ -580,7 +580,7 @@ function TopBar({ student }: { student: StudentSession }) {
   const { data: klass } = useSuspenseQuery(studentClassQueryOptions(student.workspaceId));
   const rankName = m.rankNames[data.rank.rank - 1] ?? "";
   return (
-    <div className="flex items-center gap-3 sm:gap-5">
+    <div className="flex min-w-0 items-center gap-2 sm:gap-5">
       <div className="hidden items-center gap-3 md:flex" title={m.pointsRule}>
         <span className="flex flex-col items-start leading-tight">
           <span className="text-sm font-bold text-gray-800">{m.rankLabel}</span>
@@ -596,18 +596,18 @@ function TopBar({ student }: { student: StudentSession }) {
       </div>
       <span className="hidden h-8 w-px bg-gray-200 md:block" />
       <div className="flex items-center gap-2" title={m.points}>
-        <span className="text-xl font-extrabold text-indigo-950">{data.points.toLocaleString("en")}</span>
+        <span className="text-lg font-extrabold text-indigo-950 sm:text-xl">{data.points.toLocaleString("en")}</span>
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 shadow-inner">
           <Star className="h-5 w-5 fill-white text-white" />
         </span>
       </div>
       <span className="hidden h-8 w-px bg-gray-200 md:block" />
-      <div className="flex items-center gap-2">
-        <span className="flex flex-col items-start leading-tight">
-          <span className="text-base font-bold text-gray-900">{student.displayName}</span>
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="hidden min-w-0 flex-col items-start leading-tight sm:flex">
+          <span className="truncate text-base font-bold whitespace-nowrap text-gray-900">{student.displayName}</span>
           {klass ? <span className="text-xs text-gray-500">{klass.grade_label ? m.gradeLabel(klass.grade_label) : klass.name}</span> : null}
         </span>
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-lg font-bold text-white shadow-md">
+        <span title={student.displayName} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 sm:h-11 sm:w-11 to-indigo-600 text-lg font-bold text-white shadow-md">
           {student.displayName.trim().charAt(0)}
         </span>
       </div>

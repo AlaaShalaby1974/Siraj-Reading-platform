@@ -67,11 +67,11 @@ export default function App() {
                   </span>
                 </p>
               ) : (
-                <p className="text-xs text-gray-600">{m.siraj.tagline}</p>
+                <p className="hidden text-xs text-gray-600 sm:block">{m.siraj.tagline}</p>
               )}
             </div>
           </button>
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             {!signedIn ? (
               page === "home" && !legal ? (
                 <>
@@ -98,10 +98,12 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-100"
+                  aria-label={m.site.signOut}
+                  title={m.site.signOut}
+                  className="flex shrink-0 items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium whitespace-nowrap text-red-700 transition-colors hover:bg-red-100 sm:px-4"
                 >
                   <LogOut className="h-4 w-4" />
-                  {m.site.signOut}
+                  <span className="hidden sm:inline">{m.site.signOut}</span>
                 </button>
               </>
             )}

@@ -14,6 +14,8 @@ import {
   Maximize2,
   Palette,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -525,7 +527,7 @@ export function FreeReader({
 /** The dark full-screen frame of the reader; also its loading state. */
 export function ReaderShell({ onClose, children }: { onClose?: () => void; children?: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-gray-900 to-black font-siraj" dir="rtl">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[radial-gradient(ellipse_at_top,#2a2440_0%,#14121c_55%,#0b0a10_100%)] font-siraj" dir="rtl">
       {children ?? (
         <div className="flex flex-1 items-center justify-center">
           {onClose ? (
@@ -731,6 +733,8 @@ export function Reader({
   const round =
     "flex size-10 items-center justify-center rounded-full bg-gray-800 text-white transition-colors hover:bg-gray-700 disabled:opacity-40";
   const spread = Boolean(current?.imagePath);
+  // On a laptop a page with a picture opens like a book: text on the right page, picture on the left.
+  const book = spread && !cover && !glossary;
 
   const body = (
     <p
@@ -859,10 +863,31 @@ export function Reader({
           go(to > from ? 1 : -1);
         }}
       >
-        <div className={`mx-auto px-4 py-6 sm:px-6 sm:py-8 ${spread ? "max-w-7xl" : "max-w-4xl"}`}>
+        <div className={`relative mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-24 ${book ? "max-w-[96rem]" : "max-w-6xl"}`}>
+          {/* Laptop: big page-turn arrows on both sides of the book (right = back, left = forward). */}
+          <button
+            type="button"
+            disabled={page <= 0}
+            onClick={() => go(-1)}
+            aria-label={m.previous}
+            className="absolute start-6 top-1/2 z-10 hidden size-14 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white shadow-lg backdrop-blur transition-all hover:scale-110 hover:bg-white/20 disabled:invisible lg:flex"
+          >
+            <ChevronRight className="size-8" />
+          </button>
+          <button
+            type="button"
+            disabled={page >= last}
+            onClick={() => go(1)}
+            aria-label={m.next}
+            className="absolute end-6 top-1/2 z-10 hidden size-14 -translate-y-1/2 items-center justify-center rounded-full bg-orange-500 text-white shadow-lg shadow-orange-900/40 transition-all hover:scale-110 hover:bg-orange-400 disabled:invisible lg:flex"
+          >
+            <ChevronLeft className="size-8" />
+          </button>
           <article
             key={page}
-            className={`siraj-turn relative min-h-[60vh] rounded-3xl p-6 transition-colors duration-300 sm:p-10 ${look.page}`}
+            className={`siraj-turn relative min-h-[60vh] rounded-3xl p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] transition-colors duration-300 sm:p-10 ${
+              book ? "lg:grid lg:h-[calc(100dvh-14rem)] lg:min-h-[34rem] lg:grid-cols-2 lg:overflow-hidden lg:p-0" : "lg:min-h-[calc(100dvh-14rem)] lg:px-16"
+            } ${look.page}`}
             style={{ ["--siraj-turn" as string]: turned.current > 0 ? "-18px" : "18px" }}
           >
             {cover ? (
@@ -924,29 +949,34 @@ export function Reader({
               </>
             ) : (
               <>
-                <span className={`absolute inset-x-0 bottom-4 text-center text-sm font-medium ${look.muted}`}>— {page} —</span>
-                <div className={spread ? "grid items-start gap-8 lg:grid-cols-2 lg:gap-12" : ""}>
-                  <div className={spread ? "lg:order-1" : ""}>
+                <span className={`absolute bottom-4 text-center text-sm font-medium ${look.muted} ${book ? "inset-x-0 lg:end-1/2 lg:start-0" : "inset-x-0"}`}>— {page} —</span>
+                {book ? (
+                  <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 z-[1] hidden w-16 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/15 to-transparent lg:block" />
+                ) : null}
+                <div className={spread ? "grid items-start gap-8 lg:contents" : "lg:mx-auto lg:max-w-3xl lg:py-6"}>
+                  <div className={spread ? "lg:order-1 lg:flex lg:flex-col lg:justify-center lg:overflow-y-auto lg:px-14 lg:pt-12 lg:pb-14" : ""}>
                     {current?.heading ? (
-                      <h3 className={`mb-6 text-2xl font-bold ${gradientText}`}>{current.heading}</h3>
+                      <h3 className={`mb-6 text-2xl font-bold lg:text-3xl ${gradientText}`}>{current.heading}</h3>
                     ) : null}
                     {body}
+                    {finished && page === total ? (
+                      <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
+                        {text.genre === "book" ? m.doneBook : m.done}
+                      </p>
+                    ) : null}
                   </div>
                   {current?.imagePath ? (
-                    <figure className="-order-1 lg:sticky lg:top-0 lg:order-2">
+                    <figure className="relative -order-1 overflow-hidden lg:order-2 lg:h-full">
+                      {/* The same picture, blurred, fills the page around it, so nothing in it is cut off. */}
+                      <img src={current.imagePath} alt="" aria-hidden className="absolute inset-0 hidden size-full scale-110 object-cover opacity-60 blur-2xl lg:block" />
                       <img
                         src={current.imagePath}
                         alt={current.imageAlt ?? ""}
-                        className={`mx-auto max-h-[26rem] w-auto max-w-full rounded-2xl border-4 object-contain shadow-lg lg:max-h-[calc(100vh-17rem)] ${look.frame}`}
+                        className={`relative mx-auto max-h-[26rem] w-auto max-w-full rounded-2xl border-4 object-contain shadow-lg lg:size-full lg:max-h-none lg:rounded-none lg:border-0 lg:shadow-none ${look.frame}`}
                       />
                     </figure>
                   ) : null}
                 </div>
-                {finished && page === total ? (
-                  <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
-                    {text.genre === "book" ? m.doneBook : m.done}
-                  </p>
-                ) : null}
               </>
             )}
           </article>

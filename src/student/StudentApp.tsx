@@ -1191,7 +1191,7 @@ export function StudentQuestions({
   const [drafts, setDrafts] = useState<Record<number, string>>(() =>
     Object.fromEntries(sheet.questions.map((question) => [question.ordinal, mine.get(question.ordinal)?.answer ?? ""])),
   );
-  const save = useAction(saveAnswers, { invalidate: [["siraj-answers", assignment.id]], success: m.saved });
+  const save = useAction(saveAnswers, { invalidate: [["siraj-answers", assignment.id], ["siraj-answers", "mine", student.studentId]], success: m.saved });
   const answered = mine.size > 0;
   const changed = sheet.questions.some((question) => (drafts[question.ordinal] ?? "").trim() !== (mine.get(question.ordinal)?.answer ?? ""));
   const empty = sheet.questions.every((question) => (drafts[question.ordinal] ?? "").trim() === "");

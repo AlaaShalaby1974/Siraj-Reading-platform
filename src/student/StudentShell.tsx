@@ -167,7 +167,7 @@ function Shell({ student }: { student: StudentSession }) {
         {view === "challenges" ? <ChallengesPage data={data} /> : null}
       </div>
 
-      <aside className="fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_30px_rgba(30,27,75,0.35)] lg:w-full lg:rounded-3xl lg:p-3 lg:shadow-xl lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)] lg:w-60 lg:rounded-s-none lg:rounded-e-3xl">
+      <aside className="fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#1e1b4b] via-[#2e1065] to-[#4c1d95] px-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-white shadow-[0_-8px_30px_rgba(30,27,75,0.35)] lg:inset-x-auto lg:bottom-auto lg:rounded-3xl lg:p-3 lg:shadow-xl lg:sticky lg:top-24 lg:h-[calc(100vh-7.5rem)] lg:w-60 lg:rounded-s-none lg:rounded-e-3xl">
         <nav className="grid grid-cols-6 gap-0.5 lg:flex lg:flex-col lg:gap-1">
           {NAV.map(({ view: key, icon: Icon }) => (
             <button

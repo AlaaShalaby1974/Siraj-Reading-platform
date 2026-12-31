@@ -68,6 +68,7 @@ export const ar = {
     databaseSays: (message: string) => `(رسالة قاعدة البيانات: ${message})`,
     /** Database refusals with a sentence of their own. */
     byMessage: [
+      ["violates row-level security policy", "لم تُحفظ العملية: ليست لحسابك الحالي صلاحية عليها. إن كنت غيّرت الحساب في تبويب آخر، فحدّث الصفحة وسجّل الدخول من جديد."],
       ["siraj_announcements_window_check", "يظهر الإعلان 120 يومًا على الأكثر، ويكون تاريخ انتهائه بعد اليوم."],
       ["siraj_announcements_title_check", "اكتب عنوانًا من حرفين إلى 80 حرفًا."],
       ["siraj_announcements_body_check", "اكتب نص الإعلان (600 حرف على الأكثر)."],

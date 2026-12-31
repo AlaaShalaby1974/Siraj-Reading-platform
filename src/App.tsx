@@ -50,6 +50,27 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, [queryClient]);
 
+  // Every tab shares one sign-in. When another tab signs in as someone else (or signs out),
+  // this tab reloads, so it never shows one person while sending as another.
+  useEffect(() => {
+    let current: string | null = null;
+    void supabase.auth.getSession().then(({ data }) => {
+      current = data.session?.user.id ?? null;
+    });
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== "siraj-auth") return;
+      let next: string | null = null;
+      try {
+        next = event.newValue ? ((JSON.parse(event.newValue) as { user?: { id?: string } }).user?.id ?? null) : null;
+      } catch {
+        return;
+      }
+      if (next !== current) window.location.reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const signedIn: Session | null = session.data ?? null;
   const name =
     signedIn?.kind === "student" ? (signedIn.student?.displayName ?? "") : signedIn?.kind === "staff" ? signedIn.fullName || (signedIn.email ?? "") : "";

@@ -13,6 +13,8 @@ import {
   List,
   Maximize2,
   Palette,
+  Square,
+  Volume2,
   X,
   ChevronLeft,
   ChevronRight,
@@ -213,13 +215,22 @@ export function StudentAssignments({
 export function StudentLibrary({
   student,
   onOpen,
+  onOpenAssignment,
 }: {
   student: StudentSession;
   onOpen: (text: SirajText) => void;
+  /** Opens a text the teacher assigned (with its questions); without it the assigned shelf is not shown. */
+  onOpenAssignment?: (assignmentId: string) => void;
 }) {
   const all = useMessages().siraj;
   const m = all.student;
   const { data: library } = useSuspenseQuery(studentLibraryQueryOptions(student.studentId));
+  const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
+  const today = todayInDubai();
+  // What the teacher asked for and the student has not finished, the nearest due date first.
+  const assigned = assignments
+    .filter((item) => item.archivedAt === null && readingStatus(progressOf(item, student.studentId)) !== "completed")
+    .sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999"));
   const shelfList = shelves(library.texts);
   const [shelf, setShelf] = useState<SirajGenre | "all">("all");
   const [theme, setTheme] = useState<SirajTheme | "all">("all");
@@ -263,6 +274,33 @@ export function StudentLibrary({
           ? ` ${m.libraryStage(library.stages.map((stage) => all.stage[stage]).join("، "))}`
           : ""}
       </p>
+      {onOpenAssignment && assigned.length > 0 ? (
+        <Shelf title={m.shelves.assigned}>
+          {assigned.map((assignment) => (
+            <ShelfBook
+              key={assignment.id}
+              text={assignment.text}
+              progress={progressOf(assignment, student.studentId)}
+              onOpen={() => onOpenAssignment(assignment.id)}
+              badge={
+                assignment.dueOn ? (
+                  <span
+                    className={`absolute start-2 top-2 rounded-full px-2 py-0.5 text-xs font-bold shadow ${
+                      isOverdue(assignment.dueOn, today) ? "bg-red-500 text-white" : "bg-white/95 text-orange-600"
+                    }`}
+                  >
+                    {all.assignments.due(assignment.dueOn)}
+                  </span>
+                ) : (
+                  <span className="absolute start-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold text-orange-600 shadow">
+                    {m.shelves.assignedBadge}
+                  </span>
+                )
+              }
+            />
+          ))}
+        </Shelf>
+      ) : null}
       {shelfList.length === 0 ? (
         <Card className="text-center text-gray-600">{m.libraryEmpty}</Card>
       ) : (
@@ -343,7 +381,17 @@ function Shelf({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** A book standing on a shelf: its cover, title and, once begun, how far it has been read. */
-function ShelfBook({ text, progress, onOpen }: { text: SirajText; progress: SirajProgress | undefined; onOpen: () => void }) {
+function ShelfBook({
+  text,
+  progress,
+  onOpen,
+  badge,
+}: {
+  text: SirajText;
+  progress: SirajProgress | undefined;
+  onOpen: () => void;
+  badge?: ReactNode;
+}) {
   const all = useMessages().siraj;
   const percent = progress ? percentRead(progress, text.pageCount) : 0;
   const done = readingStatus(progress) === "completed";
@@ -359,6 +407,7 @@ function ShelfBook({ text, progress, onOpen }: { text: SirajText; progress: Sira
         {done ? (
           <span className="absolute end-2 top-2 rounded-full bg-emerald-500 px-2 py-0.5 text-xs font-bold text-white shadow">✓</span>
         ) : null}
+        {badge}
       </div>
       <p className="mt-2 line-clamp-2 text-sm font-bold text-gray-900 group-hover:text-orange-600">{text.title}</p>
       <p className="text-xs text-gray-500">{all.pages(text.pageCount)}</p>
@@ -475,22 +524,37 @@ export function AssignedReader({
   const { data: assignments } = useSuspenseQuery(studentHomeQueryOptions(student.workspaceId));
   const assignment = assignments.find((item) => item.id === assignmentId);
   if (!assignment) return <ReaderShell onClose={onClose} />;
+  return <AssignedReading assignment={assignment} student={student} onClose={onClose} />;
+}
+
+function AssignedReading({ assignment, student, onClose }: { assignment: SirajAssignment; student: StudentSession; onClose: () => void }) {
+  const { data: sheet } = useSuspenseQuery(answerSheetQueryOptions(assignment.id, assignment.text.id));
+  // In a book, questions tied to a chapter are offered at that chapter's last page.
+  const chapterEnds = [...new Set(sheet.questions.flatMap((question) => (question.afterPage ? [question.afterPage] : [])))];
+  const [chapter, setChapter] = useState<number | null>(null);
   return (
-    <Reader
-      text={assignment.text}
-      progress={progressOf(assignment, student.studentId)}
-      onClose={onClose}
-      refresh={["siraj-student", student.workspaceId]}
-      save={(page, started) =>
-        saveReading({
-          workspaceId: student.workspaceId,
-          assignmentId: assignment.id,
-          studentId: student.studentId,
-          page,
-          started,
-        })
-      }
-    />
+    <>
+      <Reader
+        text={assignment.text}
+        progress={progressOf(assignment, student.studentId)}
+        onClose={onClose}
+        refresh={["siraj-student", student.workspaceId]}
+        chapterEnds={chapterEnds}
+        onChapterQuestions={setChapter}
+        save={(page, started) =>
+          saveReading({
+            workspaceId: student.workspaceId,
+            assignmentId: assignment.id,
+            studentId: student.studentId,
+            page,
+            started,
+          })
+        }
+      />
+      {chapter !== null ? (
+        <StudentQuestions assignment={assignment} student={student} chapter={chapter} onClose={() => setChapter(null)} />
+      ) : null}
+    </>
   );
 }
 
@@ -581,6 +645,55 @@ type Paper = keyof typeof PAPERS;
 const PAPER_ORDER: Paper[] = ["paper", "white", "night"];
 const PAPER_KEY = "siraj-reader-paper";
 
+/**
+ * Read-aloud for the early grades: the browser's own Arabic voice, when the device has one
+ * (no recording, nothing leaves the device). Without an Arabic voice the button does not show.
+ */
+function useArabicVoice(): SpeechSynthesisVoice | null {
+  const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const pick = () => {
+      const arabic = window.speechSynthesis.getVoices().filter((item) => item.lang.toLowerCase().startsWith("ar"));
+      const score = (item: SpeechSynthesisVoice) =>
+        (/natural|online|neural/i.test(item.name) ? 4 : 0) + (/ar-(ae|sa)/i.test(item.lang) ? 2 : 0) + (item.localService ? 0 : 1);
+      setVoice(arabic.sort((a, b) => score(b) - score(a))[0] ?? null);
+    };
+    pick();
+    window.speechSynthesis.addEventListener("voiceschanged", pick);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", pick);
+  }, []);
+  return voice;
+}
+
+function useReadAloud(voice: SpeechSynthesisVoice | null, key: string | number): [boolean, (text: string) => void] {
+  const [speaking, setSpeaking] = useState(false);
+  // A new page, or leaving the reader, stops the voice.
+  useEffect(() => {
+    return () => {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      setSpeaking(false);
+    };
+  }, [key]);
+  const toggle = (text: string) => {
+    if (!voice) return;
+    window.speechSynthesis.cancel();
+    if (speaking) {
+      setSpeaking(false);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = 0.85;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
+  return [speaking, toggle];
+}
+
 function useReaderPaper(): [Paper, () => void] {
   const [paper, setPaper] = useState<Paper>(() => {
     try {
@@ -645,12 +758,17 @@ export function Reader({
   onClose,
   refresh,
   save,
+  chapterEnds = [],
+  onChapterQuestions,
 }: {
   text: SirajText;
   progress: SirajProgress | undefined;
   onClose: () => void;
   refresh: readonly unknown[];
   save: (page: number, started: boolean) => Promise<void>;
+  /** Pages that end a chapter with its own questions (assigned books). */
+  chapterEnds?: readonly number[];
+  onChapterQuestions?: (afterPage: number) => void;
 }) {
   const all = useMessages().siraj;
   const m = all.student.reader;
@@ -718,6 +836,9 @@ export function Reader({
   }, [last]);
 
   const current = pages.find((item) => item.ordinal === page);
+  const voice = useArabicVoice();
+  const [speaking, toggleSpeech] = useReadAloud(voice, page);
+  const canListen = text.stage === "1-3" && voice !== null && Boolean(current?.body);
   const cover = page === 0;
   const glossary = page > total;
   const chapter = cover ? all.genre[text.genre] : glossary ? m.wordsPage : chapterAt(pages, page) ?? all.genre[text.genre];
@@ -790,6 +911,18 @@ export function Reader({
             {hasChapters ? (
               <button type="button" className={round} aria-label={m.contents} title={m.contents} onClick={() => setContents(!contents)}>
                 <List className="size-5" />
+              </button>
+            ) : null}
+            {canListen ? (
+              <button
+                type="button"
+                className={`${round} ${speaking ? "!bg-orange-500 !text-white" : ""}`}
+                aria-label={speaking ? m.stopListening : m.listen}
+                title={speaking ? m.stopListening : m.listen}
+                aria-pressed={speaking}
+                onClick={() => toggleSpeech(`${current?.heading ? `${current.heading}. ` : ""}${current?.body ?? ""}`)}
+              >
+                {speaking ? <Square className="size-5" /> : <Volume2 className="size-5" />}
               </button>
             ) : null}
             <button type="button" className={round} aria-label={m.paper} title={m.papers[paper]} onClick={nextPaper}>
@@ -948,21 +1081,37 @@ export function Reader({
               </>
             ) : (
               <>
-                <span className={`absolute bottom-4 text-center text-sm font-medium ${look.muted} ${book ? "inset-x-0 lg:end-1/2 lg:start-0" : "inset-x-0"}`}>— {page} —</span>
+                <span className={`absolute inset-x-0 bottom-4 text-center text-sm font-medium ${look.muted} ${book ? "lg:hidden" : ""}`}>— {page} —</span>
                 {book ? (
                   <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 z-[1] hidden w-16 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/15 to-transparent lg:block" />
                 ) : null}
                 <div className={spread ? "grid items-start gap-8 lg:contents" : "lg:mx-auto lg:max-w-3xl lg:py-6"}>
-                  <div className={spread ? "lg:order-1 lg:flex lg:flex-col lg:justify-center lg:overflow-y-auto lg:px-14 lg:pt-12 lg:pb-14" : ""}>
+                  <div className={spread ? "lg:order-1 lg:flex lg:flex-col lg:overflow-y-auto lg:px-14 lg:py-10" : ""}>
+                    {/* my-auto centres a short page; a long one starts at its top and scrolls inside the page. */}
+                    <div className={spread ? "lg:my-auto" : ""}>
                     {current?.heading ? (
                       <h3 className={`mb-6 text-2xl font-bold lg:text-3xl ${gradientText}`}>{current.heading}</h3>
                     ) : null}
                     {body}
+                    {onChapterQuestions && chapterEnds.includes(page) ? (
+                      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50/80 px-5 py-4">
+                        <p className="font-bold text-orange-800">{m.chapterQuestions}</p>
+                        <button
+                          type="button"
+                          className="rounded-xl bg-gradient-to-l from-orange-600 to-orange-500 px-5 py-2 font-bold text-white shadow-md hover:from-orange-700"
+                          onClick={() => onChapterQuestions(page)}
+                        >
+                          {m.answerNow}
+                        </button>
+                      </div>
+                    ) : null}
                     {finished && page === total ? (
                       <p className="mt-10 rounded-2xl bg-gradient-to-l from-orange-100 to-blue-100 px-6 py-4 text-center text-lg font-bold text-gray-800">
                         {text.genre === "book" ? m.doneBook : m.done}
                       </p>
                     ) : null}
+                    {book ? <p className={`mt-8 hidden text-center text-sm font-medium lg:block ${look.muted}`}>— {page} —</p> : null}
+                    </div>
                   </div>
                   {current?.imagePath ? (
                     <figure className="relative -order-1 overflow-hidden lg:order-2 lg:h-full">
@@ -1022,13 +1171,22 @@ export function StudentQuestions({
   assignment,
   student,
   onClose,
+  chapter,
 }: {
   assignment: SirajAssignment;
   student: StudentSession;
   onClose: () => void;
+  /** Only the questions of the chapter that ends at this page (opened from inside the book). */
+  chapter?: number;
 }) {
   const m = useMessages().siraj.questions;
   const { data: sheet } = useSuspenseQuery(answerSheetQueryOptions(assignment.id, assignment.text.id));
+  const { data: pages } = useSuspenseQuery(textPagesQueryOptions(assignment.text.id));
+  // A chapter's title: the last heading at or before the page that ends it.
+  const chapterTitle = (afterPage: number) =>
+    [...pages].reverse().find((item) => item.ordinal <= afterPage && item.heading)?.heading ?? m.chapterOf(afterPage);
+  const shown = chapter === undefined ? sheet.questions : sheet.questions.filter((question) => question.afterPage === chapter);
+  const grouped = sheet.questions.some((question) => question.afterPage !== null);
   const mine = new Map(sheet.answers.filter((row) => row.studentId === student.studentId).map((row) => [row.ordinal, row]));
   const reviews = new Map(sheet.reviews.filter((row) => row.studentId === student.studentId).map((row) => [row.ordinal, row]));
   const [drafts, setDrafts] = useState<Record<number, string>>(() =>
@@ -1081,10 +1239,16 @@ export function StudentQuestions({
             {sheet.released ? m.released : answered ? m.waiting : m.intro}
           </p>
           <ol className="space-y-5">
-            {sheet.questions.map((question) => {
+            {shown.map((question, index) => {
               const review = reviews.get(question.ordinal);
+              const opensGroup = grouped && (index === 0 || shown[index - 1].afterPage !== question.afterPage);
               return (
                 <li key={question.ordinal} className="space-y-2">
+                  {opensGroup ? (
+                    <h4 className="border-b border-orange-200 pb-1 pt-2 text-base font-extrabold text-orange-700">
+                      {question.afterPage ? chapterTitle(question.afterPage) : m.wholeText}
+                    </h4>
+                  ) : null}
                   <div className="flex items-start gap-2">
                     <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">
                       {question.ordinal}

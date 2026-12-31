@@ -524,13 +524,14 @@ export async function saveLibraryText(draft: EditorDraft): Promise<string> {
   await syncParts(
     "siraj_text_questions",
     textId,
-    "skill, prompt, domain",
+    "skill, prompt, domain, after_page",
     draft.questions
       .filter((question) => question.prompt.trim() !== "")
       .map((question) => ({
         skill: question.skill.trim() || "فهم",
         prompt: question.prompt.trim(),
         domain: question.domain === "" ? null : question.domain,
+        after_page: question.afterPage ?? null,
       })),
   );
   return textId;

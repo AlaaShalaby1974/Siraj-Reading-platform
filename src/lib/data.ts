@@ -465,7 +465,7 @@ export const answerSheetQueryOptions = (assignmentId: string, textId: string) =>
     queryKey: ["siraj-answers", assignmentId],
     queryFn: async (): Promise<AnswerSheet> => {
       const [questions, answers, reviews, ai, release] = await Promise.all([
-        supabase.from("siraj_text_questions").select("ordinal, skill, prompt").eq("text_id", textId).order("ordinal"),
+        supabase.from("siraj_text_questions").select("ordinal, skill, prompt, after_page").eq("text_id", textId).order("ordinal"),
         supabase.from("siraj_answers").select("student_id, question_ordinal, answer, updated_at").eq("assignment_id", assignmentId),
         supabase.from("siraj_answer_reviews").select("student_id, question_ordinal, level, comment").eq("assignment_id", assignmentId),
         supabase.from("siraj_ai_reviews").select("student_id, question_ordinal, level, comment, answer_hash").eq("assignment_id", assignmentId),
@@ -476,7 +476,7 @@ export const answerSheetQueryOptions = (assignmentId: string, textId: string) =>
         await Promise.all(answerRows.map(async (row) => [`${row.student_id}:${row.question_ordinal}`, await sha256Hex(row.answer)] as const)),
       );
       return {
-        questions: rows(questions).map((row) => ({ ordinal: row.ordinal, skill: row.skill, prompt: row.prompt })),
+        questions: rows(questions).map((row) => ({ ordinal: row.ordinal, skill: row.skill, prompt: row.prompt, afterPage: row.after_page })),
         answers: answerRows.map((row) => ({
           studentId: row.student_id,
           ordinal: row.question_ordinal,
@@ -621,7 +621,7 @@ export async function loadEditorDraft(textId: string): Promise<EditorDraft> {
       .single(),
     supabase.from("siraj_text_pages").select("ordinal, heading, body, image_path, image_alt").eq("text_id", textId).order("ordinal"),
     supabase.from("siraj_text_words").select("ordinal, word, meaning").eq("text_id", textId).order("ordinal"),
-    supabase.from("siraj_text_questions").select("ordinal, skill, prompt, domain").eq("text_id", textId).order("ordinal"),
+    supabase.from("siraj_text_questions").select("ordinal, skill, prompt, domain, after_page").eq("text_id", textId).order("ordinal"),
   ]);
   if (text.error) throw text.error;
   const row = text.data;
@@ -639,7 +639,7 @@ export async function loadEditorDraft(textId: string): Promise<EditorDraft> {
     status: row.status as EditorDraft["status"],
     pages: rows(pages).map((p) => ({ heading: p.heading ?? "", body: p.body, imagePath: p.image_path, imageAlt: p.image_alt ?? "" })),
     words: rows(words).map((w) => ({ word: w.word, meaning: w.meaning })),
-    questions: rows(questions).map((q) => ({ skill: q.skill, prompt: q.prompt, domain: isDomain(q.domain) ? q.domain : "" })),
+    questions: rows(questions).map((q) => ({ skill: q.skill, prompt: q.prompt, domain: isDomain(q.domain) ? q.domain : "", afterPage: q.after_page })),
   };
 }
 

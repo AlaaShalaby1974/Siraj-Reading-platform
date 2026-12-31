@@ -10,7 +10,7 @@
  *     "cover": { "file": "cover.jpg" },
  *     "pages": [{ "heading": null, "body": "…\n\n…", "image": "page-1.jpg", "imageAlt": "…" }],
  *     "words": [{ "word": "…", "meaning": "…" }],
- *     "questions": [{ "skill": "…", "prompt": "…", "domain": "comprehension" }]
+ *     "questions": [{ "skill": "…", "prompt": "…", "domain": "comprehension", "afterPage": 4 }]   (afterPage: optional, books)
  *   }
  *
  * Reading is checked here, in the browser, before anything is written; the database checks again.
@@ -33,7 +33,7 @@ export type StoryPackage = {
   cover: File | null;
   pages: { heading: string; body: string; image: File | null; imageAlt: string }[];
   words: { word: string; meaning: string }[];
-  questions: { skill: string; prompt: string; domain: string }[];
+  questions: { skill: string; prompt: string; domain: string; afterPage: number | null }[];
 };
 
 /** A problem with a file, in Arabic, shown to the platform editor as it is. */
@@ -100,7 +100,13 @@ export async function readStoryPackage(file: File): Promise<StoryPackage> {
     .map((item) => ({ word: text(item.word), meaning: text(item.meaning) }))
     .filter((item) => item.word !== "" && item.meaning !== "");
   const questions = (Array.isArray(raw.questions) ? (raw.questions as Record<string, unknown>[]) : [])
-    .map((item) => ({ skill: text(item.skill), prompt: text(item.prompt), domain: text(item.domain) }))
+    .map((item) => ({
+      skill: text(item.skill),
+      prompt: text(item.prompt),
+      domain: text(item.domain),
+      // In a book: the page that ends the question's chapter.
+      afterPage: typeof item.afterPage === "number" && Number.isInteger(item.afterPage) && item.afterPage >= 1 ? item.afterPage : null,
+    }))
     .filter((item) => item.prompt !== "");
   for (const question of questions) {
     if (question.domain !== "" && !DOMAINS.includes(question.domain as (typeof DOMAINS)[number])) {

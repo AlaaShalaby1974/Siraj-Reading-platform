@@ -160,7 +160,11 @@ function Shell({ student }: { student: StudentSession }) {
         </section>
 
         {view === "home" ? <HomePage data={data} onRead={setOpened} onView={setView} /> : null}
-        {view === "library" ? <StudentLibrary student={student} onOpen={(text) => setOpened({ kind: "free", text })} /> : null}
+        {view === "library" ? <StudentLibrary
+            student={student}
+            onOpen={(text) => setOpened({ kind: "free", text })}
+            onOpenAssignment={(assignmentId) => setOpened({ kind: "assignment", assignmentId })}
+          /> : null}
         {view === "assignments" ? <StudentAssignments student={student} onOpen={(assignmentId) => setOpened({ kind: "assignment", assignmentId })} /> : null}
         {view === "progress" ? <ProgressPage data={data} student={student} /> : null}
         {view === "badges" ? <BadgesPage data={data} /> : null}

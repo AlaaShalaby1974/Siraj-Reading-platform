@@ -4486,6 +4486,7 @@ export type Database = {
       }
       siraj_text_questions: {
         Row: {
+          after_page: number | null
           domain: string | null
           ordinal: number
           prompt: string
@@ -4494,6 +4495,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          after_page?: number | null
           domain?: string | null
           ordinal: number
           prompt: string
@@ -4501,6 +4503,7 @@ export type Database = {
           text_id: string
         }
         Update: {
+          after_page?: number | null
           domain?: string | null
           ordinal?: number
           prompt?: string

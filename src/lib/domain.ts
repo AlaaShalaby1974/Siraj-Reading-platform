@@ -137,7 +137,7 @@ export type StudentCredential = { studentId: string; displayName: string; userna
 
 /* ---------- Comprehension answers (step 20) ---------- */
 
-export type SirajQuestion = { ordinal: number; skill: string; prompt: string };
+export type SirajQuestion = { ordinal: number; skill: string; prompt: string; afterPage: number | null };
 /** 1 not yet, 2 approaching, 3 meets, 4 exceeds. A judgement of one answer, never of reading activity. */
 export type ReviewLevel = 1 | 2 | 3 | 4;
 export type SirajAnswer = { studentId: string; ordinal: number; answer: string; updatedAt: string };
@@ -209,8 +209,9 @@ export type EditorDraft = {
   status: "draft" | "published";
   pages: { heading: string; body: string; imagePath: string | null; imageAlt: string }[];
   words: { word: string; meaning: string }[];
-  /** domain: one of the five reading domains (performance.ts DOMAINS), or "" when not set. */
-  questions: { skill: string; prompt: string; domain: string }[];
+  /** domain: one of the five reading domains (performance.ts DOMAINS), or "" when not set.
+   *  afterPage: in a book, the page that ends the chapter the question belongs to (null: the whole text). */
+  questions: { skill: string; prompt: string; domain: string; afterPage?: number | null }[];
 };
 
 /** A school's request from the public page (seen by the platform editor only). */

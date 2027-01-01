@@ -5,7 +5,7 @@
  */
 import { BrainCircuit, Users } from "lucide-react";
 import { LevelBadge } from "@/components/Level";
-import { Panel, Source } from "@/components/stats";
+import { Panel, Source, useGrown } from "@/components/stats";
 import { useMessages } from "@/lib/messages";
 import { DOMAINS, byDomain, domainLevelCounts, studentDomainMeans, supportGroups } from "@/lib/performance";
 import type { Domain } from "@/lib/performance";
@@ -59,6 +59,7 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
     );
   }
 
+  const grown = useGrown();
   const domains = byDomain(ctx.reviews);
   const counts = domainLevelCounts(ctx.reviews);
   const means = studentDomainMeans(ctx.reviews, ids).filter((row) => row.count > 0);
@@ -70,7 +71,7 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.1fr_1fr]">
-        <Panel title={m.profile} aside={<Source text={m.source} />}>
+        <Panel delay={0} title={m.profile} aside={<Source text={m.source} />}>
           <div className="flex flex-col items-center gap-4 md:flex-row md:items-center">
             <Radar values={domains.map((row) => ({ label: d.domainNames[row.domain], value: row.percent }))} />
             <ul className="w-full space-y-3 text-sm">
@@ -90,7 +91,7 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
           </div>
         </Panel>
 
-        <Panel title={m.levelsByDomain}>
+        <Panel delay={120} title={m.levelsByDomain}>
           <ul className="space-y-4">
             {counts.map((row) => (
               <li key={row.domain} className="space-y-1.5">
@@ -98,7 +99,10 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
                   <span className="font-semibold text-gray-700">{d.domainNames[row.domain]}</span>
                   <span className="text-xs text-gray-400">{m.answers(row.total)}</span>
                 </div>
-                <div className="flex h-3 overflow-hidden rounded-full bg-gray-100">
+                <div
+                  className="flex h-3 overflow-hidden rounded-full bg-gray-100 transition-[clip-path] duration-1000 ease-out"
+                  style={{ clipPath: grown ? "inset(0 0 0 0 round 9999px)" : "inset(0 0 0 100% round 9999px)" }}
+                >
                   {row.total === 0
                     ? null
                     : ([4, 3, 2, 1] as const).map((level) =>
@@ -125,7 +129,7 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
         </Panel>
       </div>
 
-      <Panel title={m.groups} aside={<Users className="h-5 w-5 text-violet-500" />}>
+      <Panel delay={240} title={m.groups} aside={<Users className="h-5 w-5 text-violet-500" />}>
         {groups.length === 0 ? (
           <p className="py-4 text-center text-sm text-gray-500">{m.groupsNone}</p>
         ) : (
@@ -142,7 +146,7 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
         )}
       </Panel>
 
-      <Panel title={m.matrix}>
+      <Panel delay={360} title={m.matrix}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="text-xs text-gray-500">
@@ -196,6 +200,13 @@ function Radar({ values }: { values: { label: string; value: number | null }[] }
   };
   const ring = (k: number) => values.map((_, i) => point(i, k).join(",")).join(" ");
   const shape = values.map((v, i) => point(i, (v.value ?? 0) / 100).join(",")).join(" ");
+  const grown = useGrown();
+  // The class's shape grows out of the centre when the page opens.
+  const grow = {
+    transformOrigin: `${c}px ${c}px`,
+    transform: grown ? "scale(1)" : "scale(0)",
+    transition: "transform 1100ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms",
+  };
   return (
     <svg viewBox={`0 0 ${size} ${size}`} className="h-80 w-80 shrink-0" role="img" aria-label={values.map((v) => `${v.label} ${v.value ?? "—"}%`).join("، ")}>
       {[0.25, 0.5, 0.75, 1].map((k) => (
@@ -205,11 +216,13 @@ function Radar({ values }: { values: { label: string; value: number | null }[] }
         const [x, y] = point(i, 1);
         return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="#e5e7eb" />;
       })}
-      <polygon points={shape} fill="rgba(124,58,237,0.22)" stroke="#7c3aed" strokeWidth={2.5} strokeLinejoin="round" />
-      {values.map((v, i) => {
-        const [x, y] = point(i, (v.value ?? 0) / 100);
-        return <circle key={i} cx={x} cy={y} r={4} fill={v.value === null ? "#d1d5db" : "#7c3aed"} />;
-      })}
+      <g style={grow}>
+        <polygon points={shape} fill="rgba(124,58,237,0.22)" stroke="#7c3aed" strokeWidth={2.5} strokeLinejoin="round" />
+        {values.map((v, i) => {
+          const [x, y] = point(i, (v.value ?? 0) / 100);
+          return <circle key={i} cx={x} cy={y} r={4.5} fill={v.value === null ? "#d1d5db" : "#7c3aed"} stroke="#fff" strokeWidth={1.5} />;
+        })}
+      </g>
       {values.map((v, i) => {
         const [x, y] = point(i, 1.32);
         return (

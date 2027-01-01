@@ -1008,7 +1008,8 @@ export const ar = {
         source: "من تقييمات المعلم لإجابات أسئلة الفهم فقط؛ اقتراحات التقييم الآلي لا تُحسب.",
         strongest: (name: string, percent: number) => `أقوى المجالات: ${name} (${percent}% من الإجابات محققة).`,
         weakest: (name: string, percent: number) => `يحتاج إلى عناية: ${name} (${percent}%).`,
-        basis: (answers: number, students: number) => `مبني على ${answers} إجابة قيّمها المعلم لـ${students} ${students === 1 ? "طالب" : "طلاب"}.`,
+        basis: (answers: number, students: number) =>
+          `مبني على ${count(answers, "إجابة واحدة", "إجابتين", "إجابات", "إجابة")} قيّمها المعلم ${students <= 2 ? "ل" : "لـ"}${count(students, "طالب واحد", "طالبين", "طلاب", "طالبًا")}.`,
         missing: (names: string) => `لا تقييمات بعد في: ${names}.`,
         levelsByDomain: "توزيع المستويات في كل مجال",
         answers: (n: number) => (n === 0 ? "لا إجابات" : `${n} إجابة`),

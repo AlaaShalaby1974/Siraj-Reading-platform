@@ -22,15 +22,16 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       {requesting ? <SchoolRequestModal onClose={() => setRequesting(false)} /> : null}
       {watching ? <VideoModal title={m.videoTitle} onClose={() => setWatching(false)} /> : null}
       {/* Hero: on wide screens the design's scene sits behind the words, on its plain right-hand side; on
-          phones and tablets the words come first and the whole scene below them. (A minimum height,
+          phones the words come first and the scene below them; on landscape tablets and laptops the words sit
+          beside the left part of the scene (the children and the book). (A minimum height,
           not an aspect ratio: the ratio widened the banner past the screen and cut the children off.) */}
-      <section id="top" className="relative overflow-hidden bg-[#f6f2ff] 2xl:min-h-[calc(100vw*316/1672)]">
+      <section id="top" className="relative overflow-hidden bg-[#f6f2ff] lg:flex lg:items-stretch 2xl:block 2xl:min-h-[calc(100vw*316/1672)]">
         <img
           src="/landing/hero-scene.webp"
           alt={m.heroAlt}
           className="absolute inset-0 hidden h-full w-full object-cover object-[0%_100%] 2xl:block"
         />
-        <div className="relative flex items-start justify-start px-5 pb-6 pt-8 sm:px-8 2xl:px-10 2xl:pb-4 2xl:pt-[1.6%]">
+        <div className="relative flex items-start justify-start px-5 pb-6 pt-8 sm:px-8 lg:flex-1 lg:items-center lg:py-8 lg:px-10 2xl:items-start 2xl:px-10 2xl:pb-4 2xl:pt-[1.6%]">
           <div className="w-full max-w-[42rem] space-y-3 text-start 2xl:max-w-[34rem] min-[1800px]:max-w-[42rem] min-[1800px]:space-y-4">
             <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl 2xl:text-[2.6rem] min-[1800px]:text-5xl">
               {m.title1}
@@ -68,7 +69,11 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
             </div>
           </div>
         </div>
-        <img src="/landing/hero-scene.webp" alt="" aria-hidden="true" className="h-56 w-full object-cover object-[0%_100%] sm:h-72 md:h-auto md:object-contain 2xl:hidden" />
+        <div className="relative h-56 sm:h-72 lg:h-auto lg:w-[46%] lg:shrink-0 2xl:hidden">
+          {/* On tablets and laptops only the living part of the scene: the lantern, the children and the book */}
+          <img src="/landing/hero-scene.webp" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover object-[0%_100%] lg:object-[15%_100%]" />
+          <div className="pointer-events-none absolute inset-y-0 start-0 hidden w-16 bg-gradient-to-l from-[#f6f2ff] to-transparent lg:block" />
+        </div>
       </section>
 
       {/* Features, on the design's flowing lavender band */}

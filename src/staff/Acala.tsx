@@ -74,9 +74,9 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.1fr_1fr]">
         <Panel delay={0} title={m.profile} aside={<Source text={m.source} />}>
-          <div className="flex flex-col items-center gap-4 md:flex-row md:items-center">
+          <div className="flex flex-col items-center gap-5">
             <Radar values={domains.map((row) => ({ label: d.domainNames[row.domain], value: row.percent }))} />
-            <ul className="w-full space-y-3 text-sm">
+            <ul className="grid w-full gap-3 text-sm sm:grid-cols-2">
               {strongest && weakest && strongest.domain !== weakest.domain ? (
                 <>
                   <li className="rounded-2xl bg-green-50 px-4 py-3 text-green-900">{m.strongest(d.domainNames[strongest.domain], strongest.percent ?? 0)}</li>
@@ -223,9 +223,9 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
 
 /** A five-axis radar of percentages (0–100); a missing value sits at the centre and is drawn dashed. */
 function Radar({ values }: { values: { label: string; value: number | null }[] }) {
-  const size = 380;
+  const size = 420;
   const c = size / 2;
-  const r = 100;
+  const r = 132;
   const n = values.length;
   const point = (i: number, k: number) => {
     const angle = -Math.PI / 2 - (i * 2 * Math.PI) / n;
@@ -241,7 +241,7 @@ function Radar({ values }: { values: { label: string; value: number | null }[] }
     transition: "transform 1100ms cubic-bezier(0.34, 1.56, 0.64, 1) 200ms",
   };
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-80 w-80 shrink-0" role="img" aria-label={values.map((v) => `${v.label} ${v.value ?? "—"}%`).join("، ")}>
+    <svg viewBox={`-60 -8 ${size + 120} ${size + 16}`} className="h-auto w-full max-w-[30rem] shrink-0" role="img" aria-label={values.map((v) => `${v.label} ${v.value ?? "—"}%`).join("، ")}>
       {[0.25, 0.5, 0.75, 1].map((k) => (
         <polygon key={k} points={ring(k)} fill="none" stroke="#e5e7eb" strokeWidth={1} />
       ))}
@@ -250,25 +250,25 @@ function Radar({ values }: { values: { label: string; value: number | null }[] }
         return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="#e5e7eb" />;
       })}
       <g style={grow}>
-        <polygon points={shape} fill="rgba(124,58,237,0.22)" stroke="#7c3aed" strokeWidth={2.5} strokeLinejoin="round" />
+        <polygon points={shape} fill="rgba(124,58,237,0.22)" stroke="#7c3aed" strokeWidth={3.5} strokeLinejoin="round" />
         {values.map((v, i) => {
           const [x, y] = point(i, (v.value ?? 0) / 100);
-          return <circle key={i} cx={x} cy={y} r={4.5} fill={v.value === null ? "#d1d5db" : "#7c3aed"} stroke="#fff" strokeWidth={1.5} />;
+          return <circle key={i} cx={x} cy={y} r={6} fill={v.value === null ? "#d1d5db" : "#7c3aed"} stroke="#fff" strokeWidth={2} />;
         })}
       </g>
       {values.map((v, i) => {
-        const [x, y] = point(i, 1.32);
+        const [x, y] = point(i, 1.3);
         return (
-          <text key={i} x={x} y={y} textAnchor="middle" className="fill-gray-700" style={{ fontSize: 11, fontWeight: 700 }}>
+          <text key={i} x={x} y={y} textAnchor="middle" className="fill-gray-700" style={{ fontSize: 14, fontWeight: 700 }}>
             <tspan x={x} dy={0}>
               {v.label.length > 14 ? v.label.split(" ").slice(0, 2).join(" ") : v.label}
             </tspan>
             {v.label.length > 14 ? (
-              <tspan x={x} dy={13}>
+              <tspan x={x} dy={16}>
                 {v.label.split(" ").slice(2).join(" ")}
               </tspan>
             ) : null}
-            <tspan x={x} dy={14} className="fill-violet-700">
+            <tspan x={x} dy={18} className="fill-violet-700" style={{ fontSize: 15 }}>
               {v.value === null ? "—" : `${v.value}%`}
             </tspan>
           </text>

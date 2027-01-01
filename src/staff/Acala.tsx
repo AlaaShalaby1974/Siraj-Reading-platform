@@ -12,6 +12,8 @@ import type { Domain } from "@/lib/performance";
 import type { ReportContext } from "./Reports";
 
 const LEVEL_COLORS: Record<1 | 2 | 3 | 4, string> = { 4: "#7c3aed", 3: "#22c55e", 2: "#f59e0b", 1: "#ef4444" };
+/** The class goal: this share of answers at "meets" or above. */
+const TARGET = 80;
 
 const cellTone = (mean: number | null) =>
   mean === null
@@ -92,39 +94,70 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
         </Panel>
 
         <Panel delay={120} title={m.levelsByDomain}>
-          <ul className="space-y-4">
-            {counts.map((row) => (
-              <li key={row.domain} className="space-y-1.5">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-gray-700">{d.domainNames[row.domain]}</span>
-                  <span className="text-xs text-gray-400">{m.answers(row.total)}</span>
-                </div>
-                <div
-                  className="flex h-3 overflow-hidden rounded-full bg-gray-100 transition-[clip-path] duration-1000 ease-out"
-                  style={{ clipPath: grown ? "inset(0 0 0 0 round 9999px)" : "inset(0 0 0 100% round 9999px)" }}
-                >
-                  {row.total === 0
-                    ? null
-                    : ([4, 3, 2, 1] as const).map((level) =>
-                        row.levels[level] === 0 ? null : (
-                          <div
-                            key={level}
-                            title={`${lv[level]}: ${row.levels[level]}`}
-                            style={{ width: `${(row.levels[level] / row.total) * 100}%`, background: LEVEL_COLORS[level] }}
-                          />
-                        ),
-                      )}
-                </div>
+          {/* Five rings: each domain's levels, with the share at "meets" or above in the middle. */}
+          <ul className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-5">
+            {counts.map((row, index) => (
+              <li key={row.domain} className="flex flex-col items-center gap-1.5 text-center">
+                <LevelRing levels={row.levels} total={row.total} grown={grown} delay={index * 110} />
+                <span className="text-xs font-semibold leading-tight text-gray-600">{d.domainNames[row.domain]}</span>
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex flex-wrap gap-3 text-xs text-gray-600">
+          {/* Diverging bars: "meets" and "exceeds" to the right of the centre line, "approaching" and "below" to the left. */}
+          <ul className="space-y-3">
+            {counts.map((row, index) => {
+              const share = (level: 1 | 2 | 3 | 4) => (row.total === 0 ? 0 : (row.levels[level] / row.total) * 100);
+              const meets = row.total === 0 ? null : Math.round(share(4) + share(3));
+              const half = (levels: readonly (1 | 2 | 3 | 4)[], origin: "left" | "right", justify: string, outer: string) => (
+                <div
+                  className={`flex flex-1 ${justify} transition-transform duration-1000 ease-out`}
+                  style={{ transformOrigin: origin, transform: grown ? "scaleX(1)" : "scaleX(0)", transitionDelay: `${index * 90}ms` }}
+                >
+                  {levels.map((level) =>
+                    row.levels[level] === 0 ? null : (
+                      <div
+                        key={level}
+                        title={`${lv[level]}: ${row.levels[level]}`}
+                        className={`h-full ${outer}`}
+                        style={{ width: `${share(level)}%`, background: LEVEL_COLORS[level] }}
+                      />
+                    ),
+                  )}
+                </div>
+              );
+              return (
+                <li key={row.domain} className="grid grid-cols-[5.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm sm:grid-cols-[7.5rem_minmax(0,1fr)_2.75rem] sm:gap-3">
+                  <span className="truncate font-semibold text-gray-700" title={`${d.domainNames[row.domain]} · ${m.answers(row.total)}`}>
+                    {d.domainNames[row.domain]}
+                  </span>
+                  <div className="relative flex h-4">
+                    {half([4, 3], "left", "justify-end gap-0.5", "first:rounded-s-md")}
+                    <span className="w-0.5 shrink-0" aria-hidden="true" />
+                    <span className="absolute -inset-y-1.5 start-1/2 z-10 w-0.5 -translate-x-1/2 rounded-full bg-gray-700" aria-hidden="true" />
+                    {half([2, 1], "right", "justify-start gap-0.5", "last:rounded-e-md")}
+                    <span className="absolute -inset-y-1 border-e-2 border-dashed border-gray-500" style={{ insetInlineStart: `${50 - TARGET / 2}%` }} aria-hidden="true" />
+                  </div>
+                  <span className="text-start font-bold tabular-nums text-gray-800">{meets === null ? "—" : `${meets}%`}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-1 grid grid-cols-[5.5rem_minmax(0,1fr)_2.5rem] gap-2 whitespace-nowrap text-[11px] text-gray-500 sm:grid-cols-[7.5rem_minmax(0,1fr)_2.75rem] sm:gap-3">
+            <span />
+            <span className="flex justify-between">
+              <span>{m.meetsSide}</span>
+              <span>{m.belowSide}</span>
+            </span>
+            <span />
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-gray-600">
             {([4, 3, 2, 1] as const).map((level) => (
               <span key={level} className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: LEVEL_COLORS[level] }} />
                 {lv[level]}
               </span>
             ))}
+            <span className="ms-auto text-gray-500">{m.target(TARGET)}</span>
           </div>
         </Panel>
       </div>
@@ -242,5 +275,48 @@ function Radar({ values }: { values: { label: string; value: number | null }[] }
         );
       })}
     </svg>
+  );
+}
+
+/** One domain's answers as a ring of the four levels, the share at "meets" or above in the middle. */
+function LevelRing({ levels, total, grown, delay }: { levels: Record<1 | 2 | 3 | 4, number>; total: number; grown: boolean; delay: number }) {
+  const size = 84;
+  const stroke = 10;
+  const radius = (size - stroke) / 2;
+  const length = 2 * Math.PI * radius;
+  const meets = total === 0 ? null : Math.round(((levels[4] + levels[3]) / total) * 100);
+  const used = ([4, 3, 2, 1] as const).filter((level) => levels[level] > 0);
+  let offset = 0;
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#f1f5f9" strokeWidth={stroke} />
+        {total === 0
+          ? null
+          : used.map((level) => {
+              const part = (levels[level] / total) * length;
+              const gap = used.length > 1 ? 2.5 : 0;
+              const arc = (
+                <circle
+                  key={level}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  stroke={LEVEL_COLORS[level]}
+                  strokeWidth={stroke}
+                  strokeDasharray={`${grown ? Math.max(0, part - gap) : 0} ${length}`}
+                  strokeDashoffset={-offset}
+                  style={{ transition: `stroke-dasharray 1100ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms` }}
+                />
+              );
+              offset += part;
+              return arc;
+            })}
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-base font-extrabold tabular-nums text-gray-900">
+        {meets === null ? "—" : `${meets}%`}
+      </span>
+    </div>
   );
 }

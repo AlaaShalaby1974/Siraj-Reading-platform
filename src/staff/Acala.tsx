@@ -14,6 +14,8 @@ import type { ReportContext } from "./Reports";
 const LEVEL_COLORS: Record<1 | 2 | 3 | 4, string> = { 4: "#7c3aed", 3: "#22c55e", 2: "#f59e0b", 1: "#ef4444" };
 /** The class goal: this share of answers at "meets" or above. */
 const TARGET = 80;
+/** Below "meets" in this many domains or more: one broad-support card instead of a card per domain. */
+const BROAD = 3;
 
 const cellTone = (mean: number | null) =>
   mean === null
@@ -65,7 +67,20 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
   const domains = byDomain(ctx.reviews);
   const counts = domainLevelCounts(ctx.reviews);
   const means = studentDomainMeans(ctx.reviews, ids).filter((row) => row.count > 0);
-  const groups = supportGroups(means);
+  // A student below "meets" in BROAD or more domains gets one card of their own instead of one per domain.
+  const allGroups = supportGroups(means);
+  const weakIn = new Map<string, number>();
+  for (const group of allGroups) for (const id of group.studentIds) weakIn.set(id, (weakIn.get(id) ?? 0) + 1);
+  const broad = [...weakIn.entries()].filter(([, n]) => n >= BROAD).sort((a, b) => b[1] - a[1]);
+  const broadIds = new Set(broad.map(([id]) => id));
+  const groups = allGroups
+    .map((group) => ({ ...group, studentIds: group.studentIds.filter((id) => !broadIds.has(id)) }))
+    .filter((group) => group.studentIds.length > 0);
+  const scored = counts
+    .filter((row) => row.total > 0)
+    .map((row) => ({ domain: row.domain, meets: Math.round(((row.levels[4] + row.levels[3]) / row.total) * 100) }));
+  const reached = scored.filter((row) => row.meets >= TARGET);
+  const closest = scored.length ? scored.reduce((a, b) => (b.meets > a.meets ? b : a)) : null;
   const judged = domains.filter((row) => row.percent !== null);
   const strongest = judged.length ? judged.reduce((a, b) => ((b.percent ?? 0) > (a.percent ?? 0) ? b : a)) : null;
   const weakest = judged.length ? judged.reduce((a, b) => ((b.percent ?? 100) < (a.percent ?? 100) ? b : a)) : null;
@@ -127,7 +142,7 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
               );
               return (
                 <li key={row.domain} className="grid grid-cols-[5.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-sm sm:grid-cols-[7.5rem_minmax(0,1fr)_2.75rem] sm:gap-3">
-                  <span className="truncate font-semibold text-gray-700" title={`${d.domainNames[row.domain]} · ${m.answers(row.total)}`}>
+                  <span className="font-semibold leading-tight text-gray-700" title={`${d.domainNames[row.domain]} · ${m.answers(row.total)}`}>
                     {d.domainNames[row.domain]}
                   </span>
                   <div className="relative flex h-4">
@@ -159,14 +174,43 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
             ))}
             <span className="ms-auto text-gray-500">{m.target(TARGET)}</span>
           </div>
+          {closest ? (
+            <p
+              className={`mt-5 rounded-2xl px-4 py-3 text-sm ${
+                reached.length === 0 ? "bg-amber-50 text-amber-900" : "bg-green-50 text-green-900"
+              }`}
+            >
+              {reached.length === 0
+                ? m.targetNone(d.domainNames[closest.domain], closest.meets)
+                : reached.length === scored.length
+                  ? m.targetAll
+                  : m.targetSome(reached.map((row) => d.domainNames[row.domain]).join("، "))}
+            </p>
+          ) : null}
         </Panel>
       </div>
 
       <Panel delay={240} title={m.groups} aside={<Users className="h-5 w-5 text-violet-500" />}>
-        {groups.length === 0 ? (
+        {groups.length === 0 && broad.length === 0 ? (
           <p className="py-4 text-center text-sm text-gray-500">{m.groupsNone}</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {broad.length > 0 ? (
+              <div className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 md:col-span-2 xl:col-span-3">
+                <div>
+                  <p className="font-bold text-rose-900">{m.broadTitle}</p>
+                  <p className="text-xs text-gray-600">{m.broadNote(BROAD)}</p>
+                </div>
+                <ul className="flex flex-wrap gap-2">
+                  {broad.map(([id, n]) => (
+                    <li key={id} className="rounded-full border border-rose-200 bg-white px-3 py-1 text-sm text-gray-800">
+                      {nameOf(id)} <span className="text-xs text-rose-700">· {m.broadCount(n)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-rose-800">{m.broadAction}</p>
+              </div>
+            ) : null}
             {groups.map((group) => (
               <div key={group.domain} className="space-y-2 rounded-2xl border border-amber-100 bg-amber-50/50 p-4">
                 <p className="font-bold text-amber-900">{d.domainNames[group.domain]}</p>

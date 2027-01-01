@@ -180,7 +180,9 @@ export function AcalaTab({ ctx }: { ctx: ReportContext }) {
                 reached.length === 0 ? "bg-amber-50 text-amber-900" : "bg-green-50 text-green-900"
               }`}
             >
-              {reached.length === 0
+              {closest.meets === 0
+                ? m.targetZero
+                : reached.length === 0
                 ? m.targetNone(d.domainNames[closest.domain], closest.meets)
                 : reached.length === scored.length
                   ? m.targetAll

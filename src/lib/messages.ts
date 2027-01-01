@@ -1019,6 +1019,7 @@ export const ar = {
         answers: (n: number) => (n === 0 ? "لا إجابات" : count(n, "إجابة واحدة", "إجابتان", "إجابات", "إجابة")),
         targetNone: (name: string, percent: number) => `لم يبلغ أي مجال هدف 80% بعد. الأقرب: ${name} (${percent}%).`,
         targetAll: "بلغت كل المجالات المقيّمة هدف 80% «يحقق فأعلى».",
+        targetZero: "لم تصل أي إجابة بعد إلى «يحقق»؛ البداية من بطاقة الدعم أدناه.",
         targetSome: (names: string) => `بلغ الهدف: ${names}.`,
         broadTitle: "يحتاجون دعمًا شاملًا",
         broadNote: (min: number) => `دون «يحقق» في ${min} مجالات أو أكثر؛ لذلك لا يتكرر اسمهم في بطاقات المجالات.`,

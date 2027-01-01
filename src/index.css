@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: only light;
   --color-light: #ffffff;
   --color-dark: #171717;
 }

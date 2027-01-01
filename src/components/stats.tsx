@@ -1,7 +1,7 @@
 /** Statistics in Siraj's look: KPI cards, a progress ring, stacked bars and a readers' board. */
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 export type Tone = "orange" | "blue" | "green" | "purple";
 
@@ -11,6 +11,56 @@ const TONES: Record<Tone, { chip: string; bar: string; soft: string; card: strin
   green: { chip: "from-emerald-600 to-teal-400", bar: "from-emerald-600 to-teal-400", soft: "bg-emerald-50", card: "border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-white", from: "#059669", to: "#2dd4bf" },
   purple: { chip: "from-violet-600 to-fuchsia-400", bar: "from-violet-600 to-fuchsia-400", soft: "bg-violet-50", card: "border-violet-200 bg-gradient-to-br from-violet-50/90 to-white", from: "#7c3aed", to: "#e879f9" },
 };
+
+const prefersStill = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** False on the first paint and true right after, so bars, rings and slices grow from zero. */
+export function useGrown(): boolean {
+  const [grown, setGrown] = useState(prefersStill);
+  useEffect(() => {
+    if (grown) return;
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setGrown(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [grown]);
+  return grown;
+}
+
+/** A number that counts up to its value. */
+export function CountUp({ value, duration = 900 }: { value: number; duration?: number }) {
+  const [shown, setShown] = useState(() => (prefersStill() ? value : 0));
+  useEffect(() => {
+    if (prefersStill()) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
+      setShown(value * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+  const digits = Number.isInteger(value) ? 0 : 1;
+  return <>{shown.toLocaleString("en", { minimumFractionDigits: digits, maximumFractionDigits: digits })}</>;
+}
+
+/** A KPI figure: numbers and percentages count up; anything else is shown as it is. */
+function Figure({ value }: { value: string | number }) {
+  if (typeof value === "number") return <CountUp value={value} />;
+  const percent = /^(\d+(?:\.\d+)?)%$/.exec(value);
+  if (percent) return <><CountUp value={Number(percent[1])} />%</>;
+  return <>{value}</>;
+}
 
 /** A circular gauge, 0–100. */
 export function Ring({
@@ -29,7 +79,8 @@ export function Ring({
   const id = useId().replace(/:/g, "");
   const radius = (size - stroke) / 2;
   const length = 2 * Math.PI * radius;
-  const shown = Math.max(0, Math.min(100, value ?? 0));
+  const grown = useGrown();
+  const shown = grown ? Math.max(0, Math.min(100, value ?? 0)) : 0;
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
@@ -50,7 +101,7 @@ export function Ring({
           strokeLinecap="round"
           strokeDasharray={length}
           strokeDashoffset={length - (shown / 100) * length}
-          style={{ transition: "stroke-dashoffset 900ms ease" }}
+          style={{ transition: "stroke-dashoffset 1100ms cubic-bezier(0.22, 1, 0.36, 1)" }}
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center text-center">{children}</div>
@@ -102,7 +153,7 @@ export function KpiCard({
           </div>
           <p className="text-4xl font-extrabold tracking-tight text-gray-900 tabular-nums">
             <span dir="ltr" className="inline-block">
-              {value}
+              <Figure value={value} />
             </span>
           </p>
         </div>
@@ -131,9 +182,25 @@ export function KpiCard({
 }
 
 /** A white panel with a title, for charts. */
-export function Panel({ title, aside, children, className = "" }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  aside,
+  children,
+  className = "",
+  delay,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** Milliseconds: the panel rises into place after this delay. */
+  delay?: number;
+}) {
   return (
-    <section className={`rounded-3xl border border-gray-100 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ${className}`}>
+    <section
+      className={`rounded-3xl border border-gray-100 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ${delay === undefined ? "" : "siraj-rise"} ${className}`}
+      style={delay === undefined ? undefined : { animationDelay: `${delay}ms` }}
+    >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-bold text-gray-900">{title}</h3>
         {aside}
@@ -147,6 +214,7 @@ export type Segment = { value: number; label: string; className: string };
 
 /** A horizontal bar split into segments (e.g. completed / reading / not started). */
 export function StackedBar({ segments }: { segments: Segment[] }) {
+  const grown = useGrown();
   const total = segments.reduce((sum, segment) => sum + segment.value, 0);
   return (
     <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-gray-100">
@@ -157,8 +225,8 @@ export function StackedBar({ segments }: { segments: Segment[] }) {
               <div
                 key={segment.label}
                 title={`${segment.label}: ${segment.value}`}
-                className={`h-full ${segment.className} transition-all duration-700`}
-                style={{ width: `${(segment.value / total) * 100}%` }}
+                className={`h-full ${segment.className} transition-all duration-1000 ease-out`}
+                style={{ width: grown ? `${(segment.value / total) * 100}%` : "0%" }}
               />
             ),
           )}
@@ -191,6 +259,7 @@ export function Leaderboard({
   unit: (n: number) => string;
   empty: string;
 }) {
+  const grown = useGrown();
   const max = Math.max(1, ...rows.map((row) => row.value));
   if (rows.length === 0) return <p className="py-6 text-center text-sm text-gray-500">{empty}</p>;
   return (
@@ -207,7 +276,10 @@ export function Leaderboard({
             </span>
           </div>
           <div className="ms-8 h-2 overflow-hidden rounded-full bg-gray-100">
-            <div className="h-full rounded-full bg-gradient-to-l from-orange-500 to-blue-500" style={{ width: `${(row.value / max) * 100}%` }} />
+            <div
+              className="h-full rounded-full bg-gradient-to-l from-orange-500 to-blue-500 transition-[width] duration-1000 ease-out"
+              style={{ width: grown ? `${(row.value / max) * 100}%` : "0%", transitionDelay: `${index * 90}ms` }}
+            />
           </div>
         </li>
       ))}
@@ -462,6 +534,7 @@ export function Donut({
   centerNote: string;
   size?: number;
 }) {
+  const grown = useGrown();
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const stroke = 26;
   const radius = (size - stroke) / 2;
@@ -485,9 +558,9 @@ export function Donut({
                     fill="none"
                     stroke={slice.color}
                     strokeWidth={stroke}
-                    strokeDasharray={`${Math.max(0, part - gap)} ${length}`}
+                    strokeDasharray={`${grown ? Math.max(0, part - gap) : 0} ${length}`}
                     strokeDashoffset={-offset}
-                    style={{ transition: "stroke-dasharray 800ms ease" }}
+                    style={{ transition: "stroke-dasharray 1100ms cubic-bezier(0.22, 1, 0.36, 1)" }}
                   />
                 );
                 offset += part;
@@ -513,6 +586,163 @@ export function Donut({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/* ---------- Column chart ---------- */
+
+/** A round step for the value axis: 1, 2, 2.5 or 5 × a power of ten, so four steps reach past the top value. */
+function niceStep(max: number): number {
+  const raw = max / 4;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * power >= raw) return Math.max(1, Math.ceil(m * power));
+  return Math.ceil(power * 10);
+}
+
+/** One measure over labelled periods: columns that grow in one after another, a dashed average line,
+ *  the highest value labelled, and a tooltip on hover or focus. */
+export function ColumnChart({
+  labels,
+  values,
+  label,
+  from,
+  to,
+  averageLabel,
+  height = 280,
+  width = 1100,
+  rightToLeft = false,
+}: {
+  /** Draw the first label on the right (for lists such as weekdays, not for time). */
+  rightToLeft?: boolean;
+  labels: readonly string[];
+  values: number[];
+  /** What the values are (shown in the tooltip). */
+  label: string;
+  /** Gradient of the columns, top to bottom. */
+  from: string;
+  to: string;
+  averageLabel: string;
+  height?: number;
+  width?: number;
+}) {
+  const id = useId().replace(/:/g, "");
+  const grown = useGrown();
+  const [hover, setHover] = useState<number | null>(null);
+  // The right gutter holds the average's label, clear of the columns.
+  const pad = { top: 34, right: 104, bottom: 34, left: 40 };
+  const n = values.length;
+  const top = Math.max(0, ...values);
+  const step = niceStep(Math.max(1, top));
+  const nice = step * 4;
+  const slot = (width - pad.left - pad.right) / Math.max(1, n);
+  const barW = Math.max(4, Math.min(46, slot * 0.62));
+  const x = (i: number) => pad.left + slot * (rightToLeft ? n - 1 - i : i) + slot / 2;
+  const y = (v: number) => pad.top + (1 - v / nice) * (height - pad.top - pad.bottom);
+  const base = y(0);
+  const average = n === 0 ? 0 : values.reduce((sum, v) => sum + v, 0) / n;
+  const peak = top > 0 ? values.indexOf(top) : -1;
+  const every = Math.max(1, Math.ceil(n / 10));
+  const column = (i: number, v: number) => {
+    const h = base - y(v);
+    if (h <= 0) return "";
+    const r = Math.min(4, h, barW / 2);
+    const x0 = x(i) - barW / 2;
+    const t = base - h;
+    return `M${x0},${base} V${t + r} Q${x0},${t} ${x0 + r},${t} H${x0 + barW - r} Q${x0 + barW},${t} ${x0 + barW},${t + r} V${base} Z`;
+  };
+  const fmt = (v: number) => v.toLocaleString("en", { maximumFractionDigits: 1 });
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label={label}>
+        <defs>
+          <linearGradient id={`c${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={from} />
+            <stop offset="100%" stopColor={to} />
+          </linearGradient>
+        </defs>
+        {[0, 1, 2, 3, 4].map((k) => (
+          <g key={k}>
+            <line x1={pad.left} x2={width - pad.right} y1={y(step * k)} y2={y(step * k)} stroke={k === 0 ? "#e2e8f0" : "#f1f5f9"} />
+            <text x={pad.left - 8} y={y(step * k) + 4} textAnchor="end" fontSize="12" fill="#94a3b8">
+              {step * k}
+            </text>
+          </g>
+        ))}
+        {labels.map((text, i) =>
+          i % every === 0 || i === n - 1 ? (
+            <text key={`l${i}`} x={x(i)} y={height - 10} textAnchor="middle" fontSize="12" fill={hover === i ? "#334155" : "#94a3b8"} direction="ltr">
+              {text}
+            </text>
+          ) : null,
+        )}
+        {values.map((v, i) =>
+          v > 0 ? (
+            <path
+              key={`b${i}`}
+              d={column(i, v)}
+              fill={`url(#c${id})`}
+              opacity={hover === null || hover === i ? 1 : 0.4}
+              style={{
+                transformBox: "fill-box",
+                transformOrigin: "center bottom",
+                transform: grown ? "scaleY(1)" : "scaleY(0)",
+                transition: `transform 800ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(i * 22, 600)}ms, opacity 200ms`,
+              }}
+            />
+          ) : (
+            <line key={`b${i}`} x1={x(i) - barW / 2} x2={x(i) + barW / 2} y1={base - 1} y2={base - 1} stroke="#e2e8f0" strokeWidth="2" strokeLinecap="round" />
+          ),
+        )}
+        {average > 0 ? (
+          <g style={{ opacity: grown ? 1 : 0, transition: "opacity 600ms ease 700ms" }}>
+            <line x1={pad.left} x2={width - pad.right} y1={y(average)} y2={y(average)} stroke="#64748b" strokeDasharray="6 6" strokeWidth="1.5" />
+            <rect x={width - pad.right + 8} y={y(average) - 10} width="92" height="20" rx="10" fill="#fff" stroke="#cbd5e1" />
+            <text x={width - pad.right + 54} y={y(average) + 4} textAnchor="middle" fontSize="12" fill="#475569">
+              {averageLabel} {fmt(average)}
+            </text>
+          </g>
+        ) : null}
+        {peak >= 0 ? (
+          <g style={{ opacity: grown ? 1 : 0, transition: "opacity 500ms ease 900ms" }}>
+            <rect x={x(peak) - 20} y={y(top) - 26} width="40" height="20" rx="10" fill="#1f2937" />
+            <text x={x(peak)} y={y(top) - 12} textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff">
+              {fmt(top)}
+            </text>
+          </g>
+        ) : null}
+        {values.map((_, i) => (
+          <rect
+            key={`h${i}`}
+            x={x(i) - slot / 2}
+            y={pad.top}
+            width={slot}
+            height={height - pad.top - pad.bottom}
+            fill="transparent"
+            tabIndex={0}
+            aria-label={`${labels[i]}: ${values[i]}`}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
+            onFocus={() => setHover(i)}
+            onBlur={() => setHover(null)}
+            className="outline-none"
+          />
+        ))}
+      </svg>
+      {hover !== null ? (
+        <div
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-xl bg-gray-900/90 px-3 py-2 text-xs text-white shadow-lg"
+          style={{ left: `${(x(hover) / width) * 100}%` }}
+        >
+          <p className="mb-0.5 font-semibold" dir="ltr">
+            {labels[hover]}
+          </p>
+          <p className="flex items-center gap-1.5 whitespace-nowrap">
+            <span className="h-2 w-2 rounded-full" style={{ background: from }} />
+            {label}: <span className="font-bold">{values[hover]}</span>
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

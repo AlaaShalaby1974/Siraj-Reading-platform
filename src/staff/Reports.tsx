@@ -39,6 +39,7 @@ import {
   Source,
   StackedBar,
   Donut,
+  ColumnChart,
 } from "@/components/stats";
 import { Modal, Pill } from "@/components/ui";
 import type { Insight } from "@/lib/insights";
@@ -354,17 +355,29 @@ export function OverviewTab({ ctx }: { ctx: ReportContext }) {
     { label: all.siraj.assignments.statusLabel.reading, className: "bg-gradient-to-l from-orange-500 to-amber-400" },
     { label: all.siraj.assignments.statusLabel.not_started, className: "bg-gray-200" },
   ];
+  const [trend, setTrend] = useState<"pages" | "students">("pages");
+  // Pages read on each day of the week (Sunday first), in the chosen period.
+  const weekdayPages = m.weekdayNames.map((_, day) => pagesOf(now.filter((event) => new Date(`${event.readOn}T00:00:00Z`).getUTCDay() === day)));
+  const busiest = Math.max(...weekdayPages);
+  const mix = ctx.stats.perAssignment.reduce(
+    (sum, row) => ({
+      completed: sum.completed + row.summary.completed,
+      reading: sum.reading + row.summary.reading,
+      notStarted: sum.notStarted + row.summary.notStarted,
+    }),
+    { completed: 0, reading: 0, notStarted: 0 },
+  );
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="siraj-rise grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
           icon={Users}
           tone="orange"
           label={m.kpi.active}
           value={active}
           caption={m.kpi.activeOf(active, ids.length)}
-          ratio={ids.length === 0 ? 0 : Math.round((active / ids.length) * 100)}
+          ring={ids.length === 0 ? 0 : Math.round((active / ids.length) * 100)}
           delta={change(active, before ? activeStudents(before) : null)}
           source={m.kpi.activeSource}
         />
@@ -392,37 +405,55 @@ export function OverviewTab({ ctx }: { ctx: ReportContext }) {
           label={m.kpi.completion}
           value={ctx.stats.completion === null ? "—" : `${ctx.stats.completion}%`}
           caption={ctx.stats.pairs === 0 ? d.noAssignments : m.kpi.completionNote(ctx.stats.done, ctx.stats.pairs)}
-          ratio={ctx.stats.completion ?? 0}
+          ring={ctx.stats.completion}
           source={m.kpi.completionSource}
         />
       </div>
 
       <Panel
+        delay={80}
         title={`${m.trend} · ${m.trendNote(weekly)}`}
         aside={
-          <Legend
-            items={[
-              { label: m.linePages, className: "bg-orange-500" },
-              { label: m.lineStudents, className: "bg-blue-600" },
-            ]}
-          />
+          <div role="tablist" className="flex rounded-full bg-gray-100 p-1 text-xs font-semibold">
+            {(
+              [
+                ["pages", m.linePages],
+                ["students", m.lineStudents],
+              ] as const
+            ).map(([key, text]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={trend === key}
+                onClick={() => setTrend(key)}
+                className={`rounded-full px-3.5 py-1.5 transition-all ${
+                  trend === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+                }`}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
         }
       >
         {now.length === 0 ? (
           <p className="py-10 text-center text-sm text-gray-500">{m.noActivity}</p>
         ) : (
-          <LineChart
+          <ColumnChart
+            key={trend}
             labels={buckets.map((bucket) => shortDay(bucket.from))}
-            series={[
-              { label: m.linePages, values: buckets.map((bucket) => bucket.pages), color: "#f97316" },
-              { label: m.lineStudents, values: buckets.map((bucket) => bucket.students), color: "#2563eb" },
-            ]}
+            values={buckets.map((bucket) => (trend === "pages" ? bucket.pages : bucket.students))}
+            label={trend === "pages" ? m.linePages : m.lineStudents}
+            from={trend === "pages" ? "#f97316" : "#2563eb"}
+            to={trend === "pages" ? "#fcd34d" : "#7dd3fc"}
+            averageLabel={m.average}
           />
         )}
       </Panel>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Panel title={d.byAssignment} aside={<Legend items={legend} />} className="lg:col-span-2">
+        <Panel delay={160} title={d.byAssignment} aside={<Legend items={legend} />} className="lg:col-span-2">
           {ctx.stats.perAssignment.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-500">{d.noAssignments}</p>
           ) : (
@@ -448,7 +479,7 @@ export function OverviewTab({ ctx }: { ctx: ReportContext }) {
             </ul>
           )}
         </Panel>
-        <Panel title={d.topReaders}>
+        <Panel delay={220} title={d.topReaders}>
           <Leaderboard
             rows={byStudent(now, ids)
               .filter((row) => row.pages > 0)
@@ -460,7 +491,47 @@ export function OverviewTab({ ctx }: { ctx: ReportContext }) {
         </Panel>
       </div>
 
-      <Panel title={`${m.heat} · ${m.heatNote(heatDays)}`} aside={<HeatLegend less={m.heatLess} more={m.heatMore} />}>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Panel delay={280} title={m.statusMix}>
+          {ctx.stats.pairs === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{d.noAssignments}</p>
+          ) : (
+            <Donut
+              center={`${ctx.stats.completion ?? 0}%`}
+              centerNote={m.statusMixCenter}
+              slices={[
+                { label: legend[0]!.label, value: mix.completed, color: "#10b981" },
+                { label: legend[1]!.label, value: mix.reading, color: "#f97316" },
+                { label: legend[2]!.label, value: mix.notStarted, color: "#cbd5e1" },
+              ]}
+            />
+          )}
+        </Panel>
+        <Panel delay={340} title={`${m.weekdays} · ${m.weekdaysNote}`}>
+          {busiest === 0 ? (
+            <p className="py-6 text-center text-sm text-gray-500">{m.noActivity}</p>
+          ) : (
+            <>
+              <ColumnChart
+                labels={m.weekdayNames}
+                values={weekdayPages}
+                label={m.linePages}
+                from="#7c3aed"
+                to="#e879f9"
+                averageLabel={m.average}
+                rightToLeft
+                width={620}
+                height={250}
+              />
+              <p className="mt-3 text-center text-sm font-semibold text-violet-700">
+                {m.busiestDay(m.weekdayNames[weekdayPages.indexOf(busiest)]!)}
+              </p>
+            </>
+          )}
+        </Panel>
+      </div>
+
+      <Panel delay={400} title={`${m.heat} · ${m.heatNote(heatDays)}`} aside={<HeatLegend less={m.heatLess} more={m.heatMore} />}>
         <Heatmap
           rows={ctx.roster.students.map((student) => ({ name: student.displayName, values: grid.get(student.id) ?? [] }))}
           days={dayList}

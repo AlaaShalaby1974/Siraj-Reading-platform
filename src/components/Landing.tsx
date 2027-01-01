@@ -21,20 +21,22 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
     <div className="overflow-x-clip">
       {requesting ? <SchoolRequestModal onClose={() => setRequesting(false)} /> : null}
       {watching ? <VideoModal title={m.videoTitle} onClose={() => setWatching(false)} /> : null}
-      {/* Hero: the design's scene, with the words on its plain right-hand side */}
-      <section id="top" className="relative overflow-hidden bg-[#f6f2ff] lg:aspect-[1672/316] lg:min-h-[310px]">
+      {/* Hero: on wide screens the design's scene sits behind the words, on its plain right-hand side; on
+          phones and tablets the words come first and the whole scene below them. (A minimum height,
+          not an aspect ratio: the ratio widened the banner past the screen and cut the children off.) */}
+      <section id="top" className="relative overflow-hidden bg-[#f6f2ff] 2xl:min-h-[calc(100vw*316/1672)]">
         <img
           src="/landing/hero-scene.webp"
           alt={m.heroAlt}
-          className="absolute inset-0 hidden h-full w-full object-cover object-[0%_100%] lg:block"
+          className="absolute inset-0 hidden h-full w-full object-cover object-[0%_100%] 2xl:block"
         />
-        <div className="relative flex items-start justify-start px-5 pb-6 pt-8 sm:px-8 lg:h-full lg:px-10 lg:pb-0 lg:pt-[1.6%]">
-          <div className="w-full max-w-[42rem] space-y-3 text-start xl:space-y-4">
-            <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl lg:text-[2.6rem] xl:text-5xl">
+        <div className="relative flex items-start justify-start px-5 pb-6 pt-8 sm:px-8 2xl:px-10 2xl:pb-4 2xl:pt-[1.6%]">
+          <div className="w-full max-w-[42rem] space-y-3 text-start 2xl:max-w-[34rem] min-[1800px]:max-w-[42rem] min-[1800px]:space-y-4">
+            <h1 className="text-4xl font-extrabold leading-tight text-indigo-950 sm:text-5xl 2xl:text-[2.6rem] min-[1800px]:text-5xl">
               {m.title1}
               <span className="mt-1 block bg-gradient-to-l from-amber-600 to-orange-700 bg-clip-text text-transparent">{m.title2}</span>
             </h1>
-            <p className="max-w-[32rem] border-s-4 border-amber-400 ps-3 text-lg leading-relaxed text-gray-800 lg:text-base xl:text-lg">{m.lead}</p>
+            <p className="max-w-[32rem] border-s-4 border-amber-400 ps-3 text-lg leading-relaxed text-gray-800 2xl:text-base min-[1800px]:text-lg">{m.lead}</p>
 
             <div className="flex flex-wrap gap-3 pt-1">
               <button
@@ -66,7 +68,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
             </div>
           </div>
         </div>
-        <img src="/landing/hero-scene.webp" alt="" aria-hidden="true" className="h-56 w-full object-cover object-[0%_100%] sm:h-72 lg:hidden" />
+        <img src="/landing/hero-scene.webp" alt="" aria-hidden="true" className="h-56 w-full object-cover object-[0%_100%] sm:h-72 md:h-auto md:object-contain 2xl:hidden" />
       </section>
 
       {/* Features, on the design's flowing lavender band */}
